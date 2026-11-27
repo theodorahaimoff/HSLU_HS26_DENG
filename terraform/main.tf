@@ -27,11 +27,34 @@ resource "google_storage_bucket" "datalake" {
   depends_on = [google_project_service.apis]
 }
 
-# --- Warehouse (curated tables) ---------------------------------------------
-resource "google_bigquery_dataset" "curated" {
-  dataset_id                 = var.dataset_id
+# --- Warehouse (three zones, like raw / staging / curated in the local PostgreSQL) ---------------
+# One dataset per zone: access can be granted per zone, and the curated tables stay readable
+# without exposing the raw zone. All three must be in the same location as the bucket.
+locals {
+  datasets = {
+    raw     = { id = var.raw_dataset_id, description = "Raw zone: files of the data lake loaded unchanged, one partition per operating day." }
+    staging = { id = var.staging_dataset_id, description = "Staging zone: views with typed columns, flags, delays and the weather join." }
+    curated = { id = var.dataset_id, description = "Curated zone: rail stop events joined with MeteoSwiss weather, dimensions and the aggregate." }
+  }
+}
+
+# The first version had a single dataset resource. These blocks keep it (no destroy, no data loss).
+moved {
+  from = google_bigquery_dataset.curated
+  to   = google_bigquery_dataset.zones["curated"]
+}
+
+moved {
+  from = google_bigquery_dataset_iam_member.pipeline_dataset
+  to   = google_bigquery_dataset_iam_member.pipeline_dataset["curated"]
+}
+
+resource "google_bigquery_dataset" "zones" {
+  for_each = local.datasets
+
+  dataset_id                 = each.value.id
   location                   = var.region
-  description                = "Curated tables: rail stop events joined with MeteoSwiss weather."
+  description                = each.value.description
   delete_contents_on_destroy = var.allow_destroy_with_data
 
   depends_on = [google_project_service.apis]
@@ -54,7 +77,9 @@ resource "google_storage_bucket_iam_member" "pipeline_bucket" {
 }
 
 resource "google_bigquery_dataset_iam_member" "pipeline_dataset" {
-  dataset_id = google_bigquery_dataset.curated.dataset_id
+  for_each = google_bigquery_dataset.zones
+
+  dataset_id = each.value.dataset_id
   role       = "roles/bigquery.dataEditor"
   member     = "serviceAccount:${google_service_account.pipeline.email}"
 }

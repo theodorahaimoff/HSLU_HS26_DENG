@@ -16,9 +16,21 @@ variable "bucket_name" {
 }
 
 variable "dataset_id" {
-  description = "BigQuery dataset for the curated tables."
+  description = "BigQuery dataset for the curated tables (fact, dimensions, aggregate)."
   type        = string
   default     = "rail_weather"
+}
+
+variable "raw_dataset_id" {
+  description = "BigQuery dataset for the raw zone: the files of the data lake, loaded one-to-one."
+  type        = string
+  default     = "rail_weather_raw"
+}
+
+variable "staging_dataset_id" {
+  description = "BigQuery dataset for the staging views (typed, flagged, joined with weather)."
+  type        = string
+  default     = "rail_weather_staging"
 }
 
 variable "pipeline_service_account_id" {

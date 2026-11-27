@@ -4,8 +4,18 @@ output "bucket_name" {
 }
 
 output "dataset_id" {
-  description = "BigQuery dataset, use as BQ_DATASET in .env."
-  value       = google_bigquery_dataset.curated.dataset_id
+  description = "Curated BigQuery dataset, use as BQ_DATASET in .env."
+  value       = google_bigquery_dataset.zones["curated"].dataset_id
+}
+
+output "raw_dataset_id" {
+  description = "Raw BigQuery dataset, use as BQ_DATASET_RAW in .env."
+  value       = google_bigquery_dataset.zones["raw"].dataset_id
+}
+
+output "staging_dataset_id" {
+  description = "Staging BigQuery dataset, use as BQ_DATASET_STAGING in .env."
+  value       = google_bigquery_dataset.zones["staging"].dataset_id
 }
 
 output "pipeline_service_account_email" {
