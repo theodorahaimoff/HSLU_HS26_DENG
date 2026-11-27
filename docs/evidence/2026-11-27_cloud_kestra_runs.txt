@@ -1,0 +1,36 @@
+# Evidence: Kestra executions of the cloud flows (27 Nov 2026), read from the Kestra API.
+# Flows rail_weather_cloud_stops (setup) and rail_weather_cloud_daily (production), local Kestra, cloud targets GCS and BigQuery.
+# A manual run takes its day from the input; a backfill execution has the trigger daily_schedule and a scheduled
+# date (the day processed is the day before that date).
+
+rail_weather_cloud_stops  execution 3TXlEj8KO3RRzlC7YOSGoS  SUCCESS  started 2026-11-27T15:08:06Z
+    how: manual, inputs {}
+    load_stops                 SUCCESS
+
+rail_weather_cloud_daily  execution 4eVCZWKV6klIoy0h6gIwzV  SUCCESS  started 2026-11-27T15:08:30Z
+    how: manual, inputs {'operating_day': '2026-11-25'}
+    check_transport_source     SUCCESS
+    ingest_transport           SUCCESS
+    ingest_weather             SUCCESS
+    load_bigquery              SUCCESS
+    validate_day               SUCCESS
+    transform                  SUCCESS
+
+rail_weather_cloud_daily  execution 7AnetLbwUXwxRxPG0IcK2y  SUCCESS  started 2026-11-27T15:11:32Z
+    how: backfill, scheduled date 2026-11-26T09:00:00+01:00
+    check_transport_source     SUCCESS
+    ingest_transport           SUCCESS
+    ingest_weather             SUCCESS
+    load_bigquery              SUCCESS
+    validate_day               SUCCESS
+    transform                  SUCCESS
+
+rail_weather_cloud_daily  execution 5wLo1mAiR5RjHIn5oIcOTe  SUCCESS  started 2026-11-27T15:14:19Z
+    how: backfill, scheduled date 2026-11-27T09:00:00+01:00
+    check_transport_source     SUCCESS
+    ingest_transport           SUCCESS
+    ingest_weather             SUCCESS
+    load_bigquery              SUCCESS
+    validate_day               SUCCESS
+    transform                  SUCCESS
+

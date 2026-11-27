@@ -1,0 +1,41 @@
+# Evidence: cloud pipeline rerun and failure cases (27 Nov 2026)
+# Commands run on a developer machine against project wiorpinlu (europe-west6), key of the pipeline service account.
+
+## 1. Rerun of an already loaded day: row counts before and after must be identical (replace-the-day)
+operating day 2026-11-25, counts BEFORE the rerun:
+  raw.stop_events 5,471 | raw.weather_hourly 120 | curated.fact_stop_event 5,471 | curated.dim_weather_hour 120
+
+$ python -m ingestion.transport --date 2026-11-25 --target gcs  (object overwritten, not appended)
+2026-11-25: 2,548,441 rows in file, 5,471 rail rows at our stops (51 of 51 stops)
+2026-11-25: wrote 5,471 rows to gs://wiorpinlu-datalake/raw/stop_events/operating_day=2026-11-25/stop_events.parquet
+$ python -m ingestion.weather --date 2026-11-25 --target gcs
+2026-11-25: 120 hourly rows for 5 stations (CHZ, EGO, LUZ, MOA, SPF)
+2026-11-25: wrote 120 rows to gs://wiorpinlu-datalake/raw/weather_hourly/operating_day=2026-11-25/weather_hourly.parquet
+$ python -m ingestion.load_bigquery --date 2026-11-25
+raw.stops: 51 rows from gs://wiorpinlu-datalake/raw/stops/stops.parquet
+PASS  raw.stop_events 2026-11-25: 5,471 rows in BigQuery, 5,471 in gs://wiorpinlu-datalake/raw/stop_events/operating_day=2026-11-25/stop_events.parquet
+PASS  raw.weather_hourly 2026-11-25: 120 rows in BigQuery, 120 in gs://wiorpinlu-datalake/raw/weather_hourly/operating_day=2026-11-25/weather_hourly.parquet
+$ python -m ingestion.validate_cloud --date 2026-11-25
+PASS  raw.stop_events has the rows of the lake file  (BigQuery 5,471, lake 5,471)
+PASS  raw.weather_hourly has the rows of the lake file  (BigQuery 120, lake 120)
+2026-11-25: all 17 checks passed
+$ python -m ingestion.transform_cloud --date 2026-11-25
+ran 20_fact_stop_event.sql for 2026-11-25
+ran 40_agg_weather_punctuality.sql
+2026-11-25: fact_stop_event has 5,471 rows, the same as raw.stop_events; 0 without a complete weather classification (hour not loaded yet, e.g. trains after midnight)
+counts AFTER the rerun:
+  raw.stop_events 5,471 | raw.weather_hourly 120 | curated.fact_stop_event 5,471 | curated.dim_weather_hour 120
+
+## 2. Failure case: a day that was never loaded must fail validation (exit code 1)
+$ python -m ingestion.validate_cloud --date 2026-11-20
+2026-11-20: 4 of 17 checks failed
+FAIL  the day has rows  (value: 0)
+FAIL  every weather station of our stops has all hours of the day  (value: 5)
+FAIL  raw.stop_events has the rows of the lake file  (BigQuery 0, lake file missing)
+FAIL  raw.weather_hourly has the rows of the lake file  (BigQuery 0, lake file missing)
+exit code: 1
+
+## 3. Failure case: loading a day that is not in the lake stops before BigQuery is touched (exit code 1)
+$ python -m ingestion.load_bigquery --date 2026-11-20
+gs://wiorpinlu-datalake/raw/stop_events/operating_day=2026-11-20/stop_events.parquet does not exist.
+exit code: 1
