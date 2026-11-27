@@ -1,7 +1,8 @@
 # Architecture v0.2 (midterm)
 
 **Status:** the local pipeline as built for the midterm (October 2026). The cloud part is unchanged
-from [v0.1](architecture_v0.1.md) and follows in the final version. The reasons for every change are
+from [v0.1](architecture_v0.1.md); the final version with the cloud path is
+[architecture v1.0](architecture_v1.0.md). The reasons for every change are
 in [../decisions.md](../decisions.md); the evidence from the data is in
 [../../notebooks/01_explore_sources.ipynb](../../notebooks/01_explore_sources.ipynb).
 

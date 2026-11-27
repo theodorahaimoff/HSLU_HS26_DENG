@@ -22,8 +22,7 @@ stations and times of day are most sensitive to weather.
 4. Which stations and lines in the canton are most weather-sensitive?
 5. Does the weather effect differ by time of day (e.g. rush hour)?
 
-The delay threshold (e.g. 3 min, the common Swiss punctuality definition) will be fixed
-and documented during implementation.
+The delay threshold is 3 minutes, the common Swiss punctuality definition (a working value, D18).
 
 ## Weather types and severity
 
@@ -64,9 +63,10 @@ publishes for its danger levels. Important for the implementation:
 - MeteoSwiss only warns from **level 2** upwards. Everyday conditions below that (e.g. light
   rain) get our own lower categories, documented as such.
 
-The thresholds used and their MeteoSwiss source are documented in the repository, so the
-scale stays traceable to the official classification and is reproducible from the measured
-data.
+The thresholds are documented in the repository (`transformations/bigquery/11_dim_weather_hour.sql`,
+legend in the table `dim_weather_severity`). **Status:** only the rain level 3 follows a MeteoSwiss
+threshold; the other values are our own working values and still have to be checked against the
+MeteoSwiss threshold tables (D18).
 
 Sources:
 - [Beschreibung zu den Gefahrenstufen](https://www.meteoswiss.admin.ch/dam/jcr:a5aa1c52-b634-45dd-9757-12004070c8af/beschreibungenzudengefahrenstufen.pdf)
@@ -79,16 +79,21 @@ Sources:
 - [How MeteoSwiss prepares severe-weather warnings](https://www.meteoswiss.admin.ch/weather/hazards/how-severe-weather-warnings-are-prepared.html)
   (warning types and warning regions)
 
-## Expected data product
+## Data product
 
-| Table (planned) | Grain (one row = …) | Purpose |
+The curated tables in the BigQuery dataset `rail_weather` (built, see
+[architecture v1.0](architecture/architecture_v1.0.md) and decision D18):
+
+| Table | Grain (one row = …) | Purpose |
 |---|---|---|
-| `fact_stop_event` | one train stop event (operating day × journey × stop), with stop role (origin / terminus / intermediate), arrival delay and departure delay (each only from `REAL` actual times), cancellation flag and the weather of that hour at the assigned station | Detailed analysis |
+| `fact_stop_event` | one train stop event (operating day × journey × stop), with stop role (origin / terminus / intermediate), arrival delay and departure delay (each only from `REAL` actual times), late flags (3 minutes or more), cancellation flag, line-closure flag, day type, time band and the weather classification of its hour | Detailed analysis |
 | `dim_station` | one of the 51 rail stops in the canton of Lucerne, with coordinates, its assigned weather station, distance and altitude difference | Filtering / mapping |
-| `dim_weather_hour` | one weather station × hour, with measurements and severity levels | Weather context |
-| `agg_weather_punctuality` | one weather type × severity level × station × hour-of-day | Answering the user questions directly |
+| `dim_weather_hour` | one weather station × hour, with measurements and a severity level (0 to 3) per weather type | Weather context |
+| `dim_weather_severity` | one weather type × severity level, with the rule in words | Legends, documentation of the scale |
+| `agg_weather_punctuality` | one weather type × severity level × stop × line × day type × time band, as counts (stop events, cancelled, measured and late departures and arrivals) and medians / 90th percentiles | Answering the user questions directly |
 
-Grains and table design will be refined for the final milestone.
+The baseline of the comparison is the weather type `calm` (all seven types at level 0). Rates are computed from
+the counts, so they can be added up over any selection (for example all lines of one stop).
 
 ## Dashboard (Streamlit)
 

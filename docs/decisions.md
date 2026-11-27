@@ -3,6 +3,118 @@
 Design decisions for the pipeline, with the reason and where the idea comes from.
 Newest first within each section. Status is **Decided** unless marked otherwise.
 
+## Cloud path (27 Nov 2026, final)
+
+### D18 · Curated model: grain per table, partitioning, working values
+**Tables** (dataset `rail_weather`, SQL in `transformations/bigquery/`):
+
+| Table | One row = | Built | Partition / cluster |
+|---|---|---|---|
+| `fact_stop_event` | one journey at one stop on one operating day, with delays, late flags, stop role, day type, time band and the weather of its hour | per day, replaces the day | operating day / stop, line |
+| `dim_weather_hour` | one weather station in one hour, with measurements and a severity level 0 to 3 per weather type | per day, replaces the day | Swiss calendar day / station |
+| `dim_weather_severity` | one weather type at one severity level, with the rule in words | whole table, every run | none (29 rows) |
+| `dim_station` | one of the 51 rail stops with its weather station, distance and altitude difference | whole table, every run | cluster by stop (51 rows) |
+| `agg_weather_punctuality` | one weather type x severity x stop x line x day type x time band, with counts | whole table, every run | cluster by weather type, stop |
+
+The staging views `stop_events` and `stop_events_weather` are the BigQuery versions of the midterm
+views (D7, D15) and keep every row. The fact table has exactly the rows of `raw.stop_events`;
+`transform_cloud.py` fails the run if the counts differ.
+
+**Partitioning and clustering, and why.** The daily run touches one operating day, so the fact table
+and the weather dimension are partitioned by day: replacing a day deletes and inserts one partition,
+and the dashboard can filter by period. The dashboard filters by stop and line, so the fact is
+clustered by stop, then line; the aggregate is clustered by weather type and stop, the two filters of
+the findings view. Honest limit: one day is about 5,500 rows, well under a megabyte, so at this size
+neither partitioning nor clustering saves money, and the whole fact table for a year (about 2 million
+rows) is well under a gigabyte. We chose them because the replace-the-day logic needs partitions
+anyway, and because they are what a table 100 times larger would need. With the first four days a
+filtered query on the fact table reads about 0.1 MB (`sql/verification_bigquery.sql`, query 15).
+
+**Replace-the-day for derived tables.** `fact_stop_event` and `dim_weather_hour` are rebuilt by a
+script: a temporary table with the new rows, then `DELETE` and `INSERT` for the day in one transaction.
+A failure leaves the previous version, and a rerun never duplicates. The columns are defined once, by
+the query (`CREATE TABLE IF NOT EXISTS ... AS SELECT ... WHERE FALSE`); after a column change the
+table is dropped and rebuilt from the lake. The run for day D also rebuilds day D-1, because the
+trains of D-1 after midnight get the weather of calendar day D (D15): that is why the validation query
+for stop events without weather shows only the last loaded day. The aggregate is small and fully
+derived, so it is rebuilt completely on every run; that is simpler and always consistent.
+
+**Weather classification (working values).** Seven types, four levels (0 none, 1 light, 2 moderate,
+3 severe), NULL when a measurement is missing, so an unknown hour is never counted as calm. Rain and
+snow are separated by temperature (precipitation at 1 degC or colder is snow) and look at the hour
+and at the 12-hour total, because the official rain levels are 12 and 24 hour totals
+(`docs/use_case.md`). Thunderstorm and icy conditions are proxies; the stations measure no lightning,
+hail or road state. Frost uses the temperature 5 cm above grass where it exists (LUZ), else the air
+temperature, as proposed earlier. **Only the rain level 3 of 20 mm in 12 hours comes from a MeteoSwiss
+source (level 2 north of the Alps); all other thresholds are our own and still have to be checked
+against the MeteoSwiss threshold tables.** They live in one file (`11_dim_weather_hour.sql`) with
+their wording in `10_dim_weather_severity.sql`. Findings that depend on a threshold must say so.
+`calm` is the baseline: all seven types at level 0.
+
+**Delay threshold: 3 minutes.** A departure or arrival is late from 3 minutes, the Swiss punctuality
+definition (the proposal from the earlier open question). It is one variable at the top of
+`20_fact_stop_event.sql`; counts, not rates, are stored in the aggregate, so a rate can be computed
+for any selection. Late flags are NULL when no delay was measured, never false.
+
+**Planned closures: at least 20 cancelled stop events and at least 30 percent of the line's stop
+events on that day.** The earlier proposal was "nearly all trips cancelled". The real example
+contradicts it: on 8 October the S9 had 496 of 1,084 stop events cancelled (46 percent), because a
+closure covers part of a line's day. The busiest normal line that day had 7 percent (RE7, 21 of 288).
+A 90 percent rule found nothing; the 30 percent rule flags S9 on 8 October and nothing on 24 to
+26 November. Evidence for two lines on four days only: a working value. Flagged rows stay in the fact
+table and are left out of the aggregate.
+
+**Known simplifications:** day type is weekday or weekend by calendar (public holidays count as
+weekdays); the quantiles in the aggregate are `APPROX_QUANTILES`; an hour that occurs twice when the
+clocks go back is matched once.
+
+### D17 · Cloud path: data lake in GCS, warehouse in BigQuery, two paths
+The production path runs entirely in the cloud and never needs the local PostgreSQL:
+`sources -> Python -> GCS (Parquet) -> BigQuery raw -> staging views -> curated tables`
+(Kestra flows `rail_weather_cloud_stops` and `rail_weather_cloud_daily`). The midterm path into
+PostgreSQL stays as the development path and for reviewers without a Google Cloud project. The
+scripts are the same; `--target gcs` switches the destination. Cost of two paths: two flows to keep
+and explain. The local schedule is switched off so the 660 MB file is not downloaded twice every morning.
+
+**Lake.** One Parquet object per table and operating day, named `raw/<table>/operating_day=YYYY-MM-DD/`
+(`raw/stops/stops.parquet` for the stop list). The rows are those of the PostgreSQL raw tables, every
+source column unchanged as text (D6), plus the load time. They are uploaded from memory, no local file.
+A rerun overwrites exactly that object; an object becomes visible when its upload is complete, so a reader
+never sees half a file. After the upload the script reads the row count from the file footer and fails if it
+differs. **This settles the open point of D6:** the lake holds the filtered rows (about 5,500 per day,
+140 KB), not the full 660 MB daily file. The full file would be about 240 GB of CSV for a year for rows we
+never use. The price is that a new filter (another region or transport mode) needs a new download from the
+source or the monthly archive.
+
+**Load into BigQuery.** One load job per table and day writes into the partition (`table$YYYYMMDD`) with
+`WRITE_TRUNCATE`: the day is replaced atomically, and BigQuery refuses rows that do not belong to the
+partition. The stop list is a snapshot and replaces its table. `load_bigquery.py` reads the row counts of
+the lake files first, so a missing file stops the run before anything changes, and compares the counts
+afterwards. `validate_cloud.py` runs 17 checks (the midterm checks in BigQuery SQL, plus: no duplicate keys,
+because BigQuery has no primary keys; every time text parses, because `SAFE.PARSE_DATETIME` would otherwise
+give NULL silently; BigQuery rows equal lake rows) and fails the Kestra execution if one fails.
+
+**Why not dbt.** The backlog planned dbt. We kept plain SQL files in `transformations/bigquery/` run by a
+small Python script, as in the midterm. Reasons: one tool fewer in the Docker setup, the SQL is the same
+kind we already explain, and the files are short. What we give up: dbt's dependency graph, generated
+documentation and built-in tests; ours are `validate_cloud.py` and the row-count checks, and the run order
+is a list in `transform_cloud.py`.
+
+**Credentials.** The pipeline runs as a service account with the least rights it needs: objects in the
+bucket, edit in the three datasets, create jobs in the project. A consequence we met: the role
+`storage.objectAdmin` cannot read bucket settings (`storage.buckets.get` denied), so the access check lists
+one object instead of reading the bucket. The key is created by hand (so it never enters the Terraform state)
+and lives in `secrets/` (ignored). Scripts on a developer machine read the file; Kestra gets the key as a
+secret (`SECRET_GCP_SERVICE_ACCOUNT`, base64, from `.env`) and passes it to the task container as an
+environment variable, so no file is mounted and nothing is in the image or a flow. There is no fallback to
+the developer's personal login: a missing permission must fail locally, not first in the cloud run.
+Kestra itself stays on the laptop (D12): a VM would cost 13 to 27 USD a month of the 50 USD credit.
+
+**Tested on 27 Nov 2026** (`docs/evidence/`): the cloud daily flow in Kestra for 25 November, a backfill of
+two days (26 and 27 November as scheduled dates, so 25 and 26 November), a rerun of a loaded day with
+identical counts before and after, a day that was never loaded (validation fails, exit code 1), and
+8 October for the closure rule (D18).
+
 ## Source data (19 Oct 2026, after loading 9 October)
 
 ### D16 · Keep one copy of exact duplicate rows, stop on conflicting ones
@@ -142,8 +254,9 @@ exclusion can be counted. This follows the Week 4 `report_status` pattern.
 A daily Ist-Daten file is about 2.6 M rows and 658 MB, too much to keep a year of it in local
 PostgreSQL. Ingestion keeps only rows for our 51 stops and trains (product compared
 case-insensitively), with every column unchanged. All cleaning and flagging happens afterwards.
-**Final version (open):** keep the full daily file in GCS as the raw zone, converted to Parquet,
-so curated tables can be rebuilt after a rule changes (Week 6).
+**Final version (decided in D17):** the lake holds the same filtered rows as Parquet, one object per day,
+so the curated tables can be rebuilt from the lake after a rule changes (Week 6). The full daily file is
+not kept.
 
 ## Ingestion design (Week 4 terms)
 
@@ -169,19 +282,19 @@ if data is a day old. Streaming would add cost and complexity without benefit.
 
 ## Still to agree
 
-- Delay threshold for "delayed" (proposal: 3 minutes or more, like SBB's punctuality figure) and
-  arrival delay as the main measure, departure delay as a second one.
-- Planned closures: on 8 October, 496 of 558 cancellations were the whole S9 line. Proposal: mark a
-  line on a day as a closure when nearly all its trips are cancelled, keep the rows with a status,
-  and leave them out of the weather comparison. Check two or three more days first.
-- History to load: one year (October 2025 to September 2026) is now possible from the v2 archive
-  (D13). Midterm: a few days plus a short backfill; the full year belongs to the final.
+- ~~Delay threshold~~ Working value 3 minutes, both measures kept (D18). To be confirmed by the team.
+- ~~Planned closures~~ Rule changed after checking 8 October: 30 percent and 20 cancelled events (D18).
+  Check more days with a closure when the history is loaded.
+- Thresholds of the weather classification: own working values except rain level 3 (D18). Check them
+  against the MeteoSwiss threshold tables before results are reported.
+- History to load: one year (October 2025 to September 2026) is possible from the v2 archive (D13), but
+  not loaded yet. The cloud path currently holds 8 October and 24 to 26 November 2026. Weather for
+  October to December 2025 also needs the yearly "historical" files (D14).
 - Republished files: the Ist-Daten file for 13 October changed again on 15 October. Reloading the
   day before yesterday as well would pick up such corrections. (The 09:00 schedule itself is safe:
   transport is there by about 05:15, weather by about 04:40.)
 - Comparing like with like: in the first eight days, weekends had far fewer late departures than
-  weekdays, a bigger difference than between wet and dry days. Proposal: compare weather conditions
-  within the same day type and hour of day, not across all trains.
-- Frost and ice without ground temperature: `tre005hn` (5 cm above grass) is only measured at LUZ.
-  Proposal (Emre): use the ground temperature where it exists and the air temperature (`tre200hn`)
-  at the other four stations, and document that frost is less precise there.
+  weekdays, a bigger difference than between wet and dry days. The aggregate now carries day type and
+  time band (D18) so conditions can be compared within them; the dashboard has to use that.
+- ~~Frost and ice without ground temperature~~ Done as proposed by Emre: ground temperature where it
+  exists (LUZ), else the air temperature (`tre200hn`); frost is less precise at the other four stations (D18).
