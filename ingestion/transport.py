@@ -1,13 +1,16 @@
-"""Load one operating day of Ist-Daten into raw.stop_events.
+"""Load one operating day of Ist-Daten, either into raw.stop_events (PostgreSQL) or into the GCS lake.
 
-    python -m ingestion.transport --date 2026-10-08
+    python -m ingestion.transport --date 2026-10-08                  # local PostgreSQL (development)
+    python -m ingestion.transport --date 2026-10-08 --target gcs     # cloud path (production, D17)
 
-1. Test the database connection and read our 51 stop numbers from raw.stops.
+1. Test the connection and read our 51 stop numbers (raw.stops, or the stop list in the lake).
 2. Find and download the day's file into a temporary folder (deleted afterwards).
 3. Keep the rail rows at our stops, every column unchanged (D6), and check they belong to that day.
-4. Replace that day in one transaction (D10): lock the table, delete the day, insert, compare the
-   committed count with the filtered count. Any error rolls back and the previous version stays,
-   so a rerun never creates duplicates.
+4. PostgreSQL: replace that day in one transaction (D10): lock the table, delete the day, insert,
+   compare the committed count with the filtered count. Any error rolls back and the previous
+   version stays, so a rerun never creates duplicates.
+   GCS: upload the day as one Parquet object. A rerun overwrites exactly that object and checks the
+   row count of what arrived.
 """
 import sys
 from datetime import date
@@ -17,7 +20,8 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 from sqlalchemy import text
 
-from ingestion.cli import operating_day_argument
+from ingestion import lake
+from ingestion.cli import day_and_target_arguments
 from ingestion.db import check_connection, ensure_schema, get_engine
 from ingestion.sources import SourceNotAvailable, download, find_daily_link, read_rail_rows
 
@@ -28,6 +32,13 @@ def our_stop_numbers(engine) -> set[str]:
         numbers = set(connection.scalars(text("SELECT number FROM raw.stops")))
     if not numbers:
         raise SystemExit("raw.stops is empty: load the stop list first (python -m ingestion.stops).")
+    return numbers
+
+
+def lake_stop_numbers() -> set[str]:
+    numbers = set(lake.read_table(lake.STOPS_PATH)["number"])
+    if not numbers:
+        raise SystemExit("The stop list in the lake is empty: load it first (python -m ingestion.stops --target gcs).")
     return numbers
 
 
@@ -75,29 +86,45 @@ def load_day(engine, day: date, rows: pd.DataFrame) -> int:
     return deleted
 
 
+def download_day(day: date, stop_numbers: set[str]) -> tuple[pd.DataFrame, int, str]:
+    """Download one day's file, keep the rail rows at our stops. Returns rows, rows in file, file name."""
+    url = find_daily_link(day.isoformat())
+    with TemporaryDirectory() as folder:
+        path = download(url, Path(folder) / f"{day.isoformat()}_istdaten.csv")
+        rows, total = read_rail_rows(path, stop_numbers)
+    return rows, total, url.rsplit("/", 1)[-1]
+
+
 def main() -> None:
-    day = operating_day_argument(__doc__)
-    engine = get_engine()
+    day, target = day_and_target_arguments(__doc__)
+    engine = get_engine() if target == "postgres" else None
     try:
-        check_connection(engine)
-        stop_numbers = our_stop_numbers(engine)
-        url = find_daily_link(day.isoformat())
+        if engine is not None:
+            check_connection(engine)
+            stop_numbers = our_stop_numbers(engine)
+        else:
+            lake.check_access()
+            stop_numbers = lake_stop_numbers()
 
-        with TemporaryDirectory() as folder:
-            path = download(url, Path(folder) / f"{day.isoformat()}_istdaten.csv")
-            rows, total = read_rail_rows(path, stop_numbers)
-
-        prepared = prepare_rows(rows, day, source_file=url.rsplit("/", 1)[-1])
-        replaced = load_day(engine, day, prepared)
+        rows, total, source_file = download_day(day, stop_numbers)
+        prepared = prepare_rows(rows, day, source_file=source_file)
         print(f"{day}: {total:,} rows in file, {len(prepared):,} rail rows at our stops "
               f"({prepared['bpuic'].nunique()} of {len(stop_numbers)} stops)")
-        print(f"{day}: committed {len(prepared):,} rows to raw.stop_events "
-              f"(replaced {replaced:,} rows of an earlier load)")
+
+        if engine is not None:
+            replaced = load_day(engine, day, prepared)
+            print(f"{day}: committed {len(prepared):,} rows to raw.stop_events "
+                  f"(replaced {replaced:,} rows of an earlier load)")
+        else:
+            path = lake.day_path("stop_events", day)
+            stored = lake.write_table(prepared, path)
+            print(f"{day}: wrote {stored:,} rows to {lake.uri(path)}")
     except SourceNotAvailable as problem:
         print(f"{day}: {problem}", file=sys.stderr)
         sys.exit(1)
     finally:
-        engine.dispose()
+        if engine is not None:
+            engine.dispose()
 
 
 if __name__ == "__main__":

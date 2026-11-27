@@ -1,11 +1,13 @@
-"""Load the stop list and each stop's weather station into raw.stops (full snapshot).
+"""Load the stop list and each stop's weather station (full snapshot), into raw.stops or the GCS lake.
 
-    python -m ingestion.stops
+    python -m ingestion.stops                  # local PostgreSQL (development)
+    python -m ingestion.stops --target gcs     # cloud path (production, D17)
 
 1. Find the current file on the dataset page, download it and keep the rail stops in canton LU (filters in code, D3).
 2. Fail unless exactly 51 stops remain, so a change in the source is noticed, not silently loaded.
 3. Give each stop the nearest SwissMetNet station within 300 m altitude difference (D4).
-4. Replace the whole table in one transaction: a failure leaves the previous stop list in place.
+4. Replace the whole snapshot: one transaction in PostgreSQL, one overwritten object in GCS.
+   A failure leaves the previous stop list in place.
 """
 import sys
 from pathlib import Path
@@ -15,6 +17,8 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
+from ingestion import lake
+from ingestion.cli import target_argument
 from ingestion.db import check_connection, ensure_schema, get_engine
 from ingestion.sources import SMN_STATIONS_URL, SourceNotAvailable, download, find_service_points_link
 
@@ -86,9 +90,13 @@ def load_stops(engine, table: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    engine = get_engine()
+    target = target_argument(__doc__)
+    engine = get_engine() if target == "postgres" else None
     try:
-        check_connection(engine)
+        if engine is not None:
+            check_connection(engine)
+        else:
+            lake.check_access()
         with TemporaryDirectory() as folder:
             sp_path = download(find_service_points_link(), Path(folder) / "service_points.csv")
             smn_path = download(SMN_STATIONS_URL, Path(folder) / "smn_stations.csv")
@@ -104,15 +112,20 @@ def main() -> None:
             )
 
         table = map_weather_stations(stops, stations)
-        load_stops(engine, table)
-        print(f"committed {len(table)} stops to raw.stops")
+        if engine is not None:
+            load_stops(engine, table)
+            print(f"committed {len(table)} stops to raw.stops")
+        else:
+            stored = lake.write_table(table, lake.STOPS_PATH)
+            print(f"wrote {stored} stops to {lake.uri(lake.STOPS_PATH)}")
         print("stops per weather station:", table["weather_station"].value_counts().sort_index().to_dict())
         print(f"largest stop-to-station distance: {table['station_distance_km'].max():.1f} km")
     except SourceNotAvailable as problem:
         print(problem, file=sys.stderr)
         sys.exit(1)
     finally:
-        engine.dispose()
+        if engine is not None:
+            engine.dispose()
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
-"""Load one operating day of hourly SwissMetNet weather into raw.weather_hourly.
+"""Load one operating day of hourly SwissMetNet weather, into raw.weather_hourly or into the GCS lake.
 
-    python -m ingestion.weather --date 2026-10-08
+    python -m ingestion.weather --date 2026-10-08                  # local PostgreSQL (development)
+    python -m ingestion.weather --date 2026-10-08 --target gcs     # cloud path (production, D17)
 
-1. Test the database connection and read the weather stations from raw.stops.
+1. Test the connection and read the weather stations (raw.stops, or the stop list in the lake).
 2. For each station, find and download the "recent" hourly file (1 January to yesterday).
 3. Keep the hours of that Swiss calendar day and the 7 parameters we need, values unchanged.
-4. Replace that day in one transaction, like ingestion/transport.py. A rerun never creates
-   duplicates, and values that MeteoSwiss corrected replace the old ones.
+4. Replace that day (one transaction in PostgreSQL, one overwritten object in GCS), like
+   ingestion/transport.py. A rerun never creates duplicates, and values that MeteoSwiss corrected
+   replace the old ones.
 """
 import io
 import sys
@@ -16,7 +18,8 @@ import pandas as pd
 import requests
 from sqlalchemy import text
 
-from ingestion.cli import operating_day_argument
+from ingestion import lake
+from ingestion.cli import day_and_target_arguments
 from ingestion.db import check_connection, ensure_schema, get_engine
 from ingestion.sources import SourceNotAvailable
 
@@ -31,6 +34,13 @@ def weather_stations(engine) -> list[str]:
         stations = list(connection.scalars(text("SELECT DISTINCT weather_station FROM raw.stops ORDER BY 1")))
     if not stations:
         raise SystemExit("raw.stops is empty: load the stop list first (python -m ingestion.stops).")
+    return stations
+
+
+def lake_weather_stations() -> list[str]:
+    stations = sorted(set(lake.read_table(lake.STOPS_PATH)["weather_station"]))
+    if not stations:
+        raise SystemExit("The stop list in the lake is empty: load it first (python -m ingestion.stops --target gcs).")
     return stations
 
 
@@ -107,21 +117,33 @@ def load_day(engine, day: date, rows: pd.DataFrame) -> int:
 
 
 def main() -> None:
-    day = operating_day_argument(__doc__)
-    engine = get_engine()
+    day, target = day_and_target_arguments(__doc__)
+    engine = get_engine() if target == "postgres" else None
     try:
-        check_connection(engine)
-        stations = weather_stations(engine)
+        if engine is not None:
+            check_connection(engine)
+            stations = weather_stations(engine)
+        else:
+            lake.check_access()
+            stations = lake_weather_stations()
+
         rows = pd.concat([read_station_day(station, day) for station in stations], ignore_index=True)
-        replaced = load_day(engine, day, rows)
         print(f"{day}: {len(rows)} hourly rows for {len(stations)} stations ({', '.join(stations)})")
-        print(f"{day}: committed {len(rows)} rows to raw.weather_hourly "
-              f"(replaced {replaced} rows of an earlier load)")
+
+        if engine is not None:
+            replaced = load_day(engine, day, rows)
+            print(f"{day}: committed {len(rows)} rows to raw.weather_hourly "
+                  f"(replaced {replaced} rows of an earlier load)")
+        else:
+            path = lake.day_path("weather_hourly", day)
+            stored = lake.write_table(rows, path)
+            print(f"{day}: wrote {stored} rows to {lake.uri(path)}")
     except SourceNotAvailable as problem:
         print(f"{day}: {problem}", file=sys.stderr)
         sys.exit(1)
     finally:
-        engine.dispose()
+        if engine is not None:
+            engine.dispose()
 
 
 if __name__ == "__main__":
