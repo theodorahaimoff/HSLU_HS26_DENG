@@ -1,4 +1,4 @@
-# Python dependencies for the ingestion scripts (midterm, local pipeline).
+# Python dependencies for the ingestion scripts (local PostgreSQL path and cloud path).
 # Versions are pinned so a fresh clone installs exactly what we tested.
 
 requests==2.34.2          # download Ist-Daten, service points and MeteoSwiss files
@@ -7,3 +7,6 @@ SQLAlchemy==2.1.4         # database connection used by pandas to load into Post
 psycopg2-binary==2.9.13   # PostgreSQL driver for SQLAlchemy
 python-dotenv==1.2.4      # load local settings from .env (never committed)
 numpy==2.5.4
+google-cloud-storage==3.17.2   # upload the raw files to the GCS data lake
+google-cloud-bigquery==3.47.0  # load the lake into BigQuery and run the transformations
+pyarrow==26.0.1                # write and read the Parquet files of the data lake
