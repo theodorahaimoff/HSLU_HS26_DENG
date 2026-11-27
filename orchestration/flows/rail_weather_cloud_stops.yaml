@@ -1,0 +1,31 @@
+# Cloud setup flow: write the stop list and the stop-to-weather-station mapping to the data lake.
+# Run once before the first cloud daily run, then only when the service points change.
+# Full snapshot: the script overwrites the stop list object and fails if the filters don't give
+# the expected 51 stops. The daily flow loads the snapshot into BigQuery (load_bigquery).
+
+id: rail_weather_cloud_stops
+namespace: deng.rail_weather
+
+tasks:
+  - id: load_stops
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    retry:
+      type: constant
+      interval: PT2M
+      maxAttempts: 3
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.stops --target gcs

@@ -31,6 +31,10 @@ inputs:
 triggers:
   - id: daily_schedule
     type: io.kestra.plugin.core.trigger.Schedule
+    # Switched off in the final version: the scheduled production run is rail_weather_cloud_daily (D17).
+    # This flow stays for development and for reviewers without a Google Cloud project; run it by
+    # hand or set disabled to false. Backfills work either way.
+    disabled: true
     # Yesterday's Ist-Daten file is published by about 05:15 Swiss time (checked 15 Oct 2026),
     # so 09:00 leaves a safe margin. check_transport_source retries if the file is late.
     cron: "0 9 * * *"

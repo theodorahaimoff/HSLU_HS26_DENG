@@ -1,0 +1,169 @@
+# Cloud pipeline (production path, D17): one operating day from the sources to the curated BigQuery
+# tables, without touching the local PostgreSQL.
+#
+#   check_transport_source -> ingest_transport -> ingest_weather -> load_bigquery -> validate_day -> transform
+#
+#   sources --(Python)--> GCS data lake (Parquet) --(load job)--> BigQuery raw --(SQL)--> staging, curated
+#
+# Which day is processed: the same rule as in rail_weather_daily (D11). Scheduled run or backfill: the
+# day BEFORE trigger.date. Manual run: the operating_day chosen in the execution form.
+# Every step replaces exactly that day (one GCS object, one BigQuery partition), so reruns and backfills
+# never create duplicates.
+#
+# Requires: the image (docker build -t deng-rail-weather:local .), the cloud settings and the key in .env
+# (see README section 7), and the stop list in the lake: run rail_weather_cloud_stops once first.
+# The local flow rail_weather_daily stays as the development path; its schedule is switched off so the
+# 660 MB file isn't downloaded twice every morning.
+
+id: rail_weather_cloud_daily
+namespace: deng.rail_weather
+
+inputs:
+  - id: operating_day
+    type: STRING
+    defaults: "2026-11-25"
+    validator: "^\\d{4}-\\d{2}-\\d{2}$"
+    description: >-
+      Day to load (YYYY-MM-DD), used by manual runs only. Scheduled runs and backfills
+      load the day before their scheduled date.
+
+triggers:
+  - id: daily_schedule
+    type: io.kestra.plugin.core.trigger.Schedule
+    # Yesterday's Ist-Daten file is published by about 05:15 Swiss time, so 09:00 leaves a safe margin.
+    cron: "0 9 * * *"
+    timezone: Europe/Zurich
+
+tasks:
+  # Fails fast with a clear message if yesterday's file isn't on the dataset page yet.
+  # A late file is a temporary problem, so this task retries.
+  - id: check_transport_source
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    retry:
+      type: constant
+      interval: PT30M
+      maxAttempts: 4
+    commands:
+      - >-
+        python -m ingestion.check_source --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }}
+
+  # Download, filter to our 51 stops, upload the day as one Parquet object to the lake
+  # (overwrites the day's object), check the row count of what arrived.
+  - id: ingest_transport
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    retry:
+      type: constant
+      interval: PT2M
+      maxAttempts: 3
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.transport --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }} --target gcs
+
+  # Hourly values for the 5 mapped SwissMetNet stations, same pattern.
+  - id: ingest_weather
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    retry:
+      type: constant
+      interval: PT2M
+      maxAttempts: 3
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.weather --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }} --target gcs
+
+  # Load the day from the lake into the BigQuery raw zone (replaces the day's partition) and
+  # compare the row counts with the files. A load job can fail on a temporary error, so it retries.
+  - id: load_bigquery
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    retry:
+      type: constant
+      interval: PT2M
+      maxAttempts: 3
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.load_bigquery --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }}
+
+  # A green load is not proof. Fails the execution if the day is missing or has unexpected values.
+  # No retry: repeating a check on the same data gives the same answer.
+  - id: validate_day
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.validate_cloud --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }}
+
+  # Build the staging views and replace the day in the curated tables (and day-1, whose trains
+  # after midnight get today's weather). Checks that the fact table keeps every row.
+  - id: transform
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.rw_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      entryPoint: []
+    env:
+      GCP_PROJECT_ID: "{{ envs.rw_gcp_project_id }}"
+      GCP_REGION: "{{ envs.rw_gcp_region }}"
+      GCS_BUCKET: "{{ envs.rw_gcs_bucket }}"
+      BQ_DATASET_RAW: "{{ envs.rw_bq_dataset_raw }}"
+      BQ_DATASET_STAGING: "{{ envs.rw_bq_dataset_staging }}"
+      BQ_DATASET: "{{ envs.rw_bq_dataset }}"
+      GCP_SERVICE_ACCOUNT_JSON: "{{ secret('GCP_SERVICE_ACCOUNT') }}"
+    commands:
+      - >-
+        python -m ingestion.transform_cloud --date {{ trigger.date is defined ? (trigger.date | dateAdd(-1, 'DAYS') | date('yyyy-MM-dd')) : inputs.operating_day }}
