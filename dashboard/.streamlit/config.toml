@@ -1,0 +1,32 @@
+[server]
+headless = true
+port = 8501
+# The dashboard sends no forms that change data; keep the default protections on.
+enableXsrfProtection = true
+
+[client]
+# No "Deploy" button and developer menu: the dashboard is for readers, not for Streamlit Cloud.
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
+# Light theme: white cards (ui.py) on a light grey page. Badge colours are the status colours of the
+# current conditions (green none, yellow light, orange moderate, red severe).
+[theme]
+base = "light"
+primaryColor = "#257de0"
+backgroundColor = "#f4f6fa"
+secondaryBackgroundColor = "#eef2f8"
+textColor = "#191919"
+borderColor = "#e3e7ee"
+baseRadius = "12px"
+greenColor = "#0aac23"
+yellowColor = "#fbb315"
+orangeColor = "#f18a59"
+redColor = "#dc3c3d"
+blueColor = "#257de0"
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6fa"

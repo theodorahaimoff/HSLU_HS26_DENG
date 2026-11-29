@@ -1,4 +1,5 @@
-# Only what the pipeline image needs. Keeps .env, data files and notebooks out of the image.
+# Only what the two images need (pipeline: ingestion, sql, transformations; dashboard: dashboard/).
+# Keeps .env, secrets, data files and notebooks out of every image.
 *
 !requirements.txt
 !ingestion/
@@ -7,4 +8,7 @@
 !sql/**
 !transformations/
 !transformations/**
+!dashboard/
+!dashboard/**
+dashboard/tests/
 **/__pycache__

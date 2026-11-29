@@ -1,0 +1,10 @@
+# Python dependencies of the Streamlit dashboard (its own image, separate from the pipeline image).
+# Versions are pinned so a fresh clone installs exactly what we tested.
+
+streamlit==1.67.0              # the web app (includes Altair for the charts)
+google-cloud-bigquery==3.47.0  # read the curated tables (same version as the pipeline)
+db-dtypes==1.9.0               # BigQuery DATE/TIME columns in pandas (to_dataframe)
+pandas==3.0.6                  # same version as the pipeline
+pyarrow==26.0.1
+requests==2.34.2               # current MeteoSwiss measurement through the STAC API
+python-dotenv==1.2.4           # local settings from .env (never committed)

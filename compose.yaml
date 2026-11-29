@@ -9,6 +9,10 @@
 #
 # Kestra:  http://localhost:8080   (KESTRA_USER / KESTRA_PASSWORD)
 # pgAdmin: http://localhost:8086   (register server: host "postgres", port 5432)
+#
+# The dashboard reads BigQuery, so it needs a cloud project and its own key; it only starts with its profile:
+#   docker compose --profile dashboard up -d --build dashboard
+# Dashboard: http://localhost:8501
 
 name: deng-rail-weather
 
@@ -101,6 +105,27 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+
+  # Streamlit dashboard (final). Reads the curated BigQuery tables with the read-only dashboard service
+  # account; never the pipeline key. Behind a profile, so "docker compose up" for the local pipeline
+  # works without a cloud project.
+  dashboard:
+    profiles: ["dashboard"]
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    image: deng-rail-weather-dashboard:local
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    environment:
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:?Set GCP_PROJECT_ID in .env}
+      GCP_REGION: ${GCP_REGION:-europe-west6}
+      BQ_DATASET: ${BQ_DATASET:-rail_weather}
+      # Path inside the container; the key file is mounted read-only from secrets/ below.
+      DASHBOARD_CREDENTIALS: /app/secrets/dashboard-key.json
+    volumes:
+      - ./secrets/dashboard-key.json:/app/secrets/dashboard-key.json:ro
+    restart: unless-stopped
 
 volumes:
   rail_weather_data:
