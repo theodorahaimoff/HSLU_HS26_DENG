@@ -67,3 +67,7 @@ logs/
 *.swp
 .DS_Store
 Thumbs.db
+# ---------------------------------------------------------------
+# Local scratch files (copies with your own project ID etc.)
+# ---------------------------------------------------------------
+tmp/
