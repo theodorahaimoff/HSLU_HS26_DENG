@@ -47,7 +47,7 @@ A = Emre Sen, B = Theodora Haimoff. Completed items are checked off in this file
 - [ ] Profiling script: completeness of Lucerne rail data per operator, arrivals and departures separately (B)
 - [ ] Transport backfill from monthly archive (B): not done, the final reports the last 50 days (D13)
 - [ ] Weather: yearly "historical" files, so backfills reach before 1 January: not done, same reason
-- [x] Load the available history: 51 days, 8 October to 27 November 2026, by a Kestra backfill (28 November; `docs/evidence/2026-11-28_cloud_history_backfill.txt`) (A)
+- [x] Load the available history: 52 days, 8 October to 28 November 2026 (46 by a Kestra backfill on 28 November, the last by the schedule; `docs/evidence/2026-11-28_cloud_history_backfill.txt`) (A)
 - [x] Evaluate the aggregate on the loaded days and write the findings with their limits (`docs/findings.md`) (A)
 - [x] Staging views and curated tables as SQL files run by a script; dbt is not used (D17) (A + B)
 - [x] Ingestion writes directly to GCS as Parquet, no local dependency; Kestra flows `rail_weather_cloud_*` (A)

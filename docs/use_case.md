@@ -116,5 +116,5 @@ batch pipeline, and the dashboard only reads its results plus one current weathe
 - **Correlation, not causation.** Delays have many causes (technical faults, staff shortages, accidents, personal injuries); the data does not contain causes.
 - **Baseline comparison.** Results are always reported relative to calm/dry weather to separate weather-related effects from the general delay level.
 - **Rare events.** Severe weather occurs rarely; results for high severity levels may be based on few observations and will be reported with counts.
-- **Day and time of day.** Rainy days differ from dry days in other ways, and rain is not spread evenly over the hours. The comparison on the same day and in the same time band (query 16) shows a smaller effect than the plain comparison; first results: [findings.md](findings.md).
+- **Day and time of day.** Rainy days differ from dry days in other ways, and rain is not spread evenly over the hours. The comparison on the same day and in the same time band (query 17) shows a smaller effect than the plain comparison; first results: [findings.md](findings.md).
 - **Departures vs. arrivals.** Trains starting at their origin (e.g. Luzern, a terminal station) are usually punctual, while arrivals carry the delay built up along the route. Departure and arrival delays are therefore analysed separately and not mixed into one number.
