@@ -25,7 +25,7 @@ by type and severity, and produces curated tables that answer these questions. T
 are made available to users through a **Streamlit dashboard** with two views:
 
 - **Findings:** how delays and cancellations change with weather type and severity, compared with calm/dry weather, and which stations and lines are most affected.
-- **Current risk:** the user selects their station, the dashboard fetches the latest MeteoSwiss measurement, classifies it, and shows the historical probability and typical size of a delay or cancellation under these conditions.
+- **Live view:** the user selects their station, the dashboard fetches the latest MeteoSwiss measurement, classifies it, and shows the historical probability and typical size of a delay or cancellation under these conditions.
 
 **Intended users**
 
@@ -36,7 +36,7 @@ are made available to users through a **Streamlit dashboard** with two views:
 
 **Data product:**
 
-1. **Streamlit dashboard** (user-facing) with the findings and current-risk views described above.
+1. **Streamlit dashboard** (user-facing) with the live view and the findings described above.
 2. **Curated analytical tables** in BigQuery (final solution) that feed the dashboard: delay
    distributions and cancellation rates per weather type, severity level, station, line and
    time of day, compared against a calm/dry-weather baseline.
@@ -107,7 +107,7 @@ block-beta
   block:USE:1
     columns 1
     T4["Users"]
-    D["<b>Streamlit dashboard</b><br/>findings, current risk"]
+    D["<b>Streamlit dashboard</b><br/>live view, findings"]
     space
     V["<b>Verification queries</b><br/>sql/verification_bigquery.sql"]
   end
@@ -136,7 +136,7 @@ block-beta
   style USE fill:#fdf4e6,stroke:#b37a2f
 ```
 
-**Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions resources) · dotted arrow and dashed box = not part of the production path (PostgreSQL is the development path from the midterm). The dashboard reads the curated tables with a read-only account, plus the latest MeteoSwiss hour for its current-risk view (D19). Kestra keeps its execution history in its own database (kestra-db), separate from the pipeline data.
+**Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions resources) · dotted arrow and dashed box = not part of the production path (PostgreSQL is the development path from the midterm). The dashboard reads the curated tables with a read-only account, plus the latest MeteoSwiss hour for its live view (D19). Kestra keeps its execution history in its own database (kestra-db), separate from the pipeline data.
 
 Kestra runs the daily flow `check_transport_source → ingest_transport → ingest_weather → load_bigquery →
 validate_day → transform` for the previous operating day. The ingestion tasks write one Parquet object per
@@ -383,16 +383,35 @@ first. It runs as its own read-only service account and never uses the pipeline 
    Open http://localhost:8501. Without Docker: `pip install -r dashboard/requirements.txt`, then
    `streamlit run dashboard/app.py`.
 
-3. **What you see.** *Current risk*: choose a stop; the dashboard reads the latest hourly MeteoSwiss values of its
+3. **What you see.** *Live view*: choose a stop; the dashboard reads the latest hourly MeteoSwiss values of its
    weather station (`_h_now` file, STAC API), classifies them with the same rules as the pipeline and looks up how
    often trains were late or cancelled in those conditions, at this stop and time of day if there is enough
    history, otherwise more widely (the scope is shown). *Findings*: shares of late departures or arrivals and
    cancellations per weather type and severity against calm weather, typical delays, time of day, and the most
-   weather-sensitive stops and lines. Results below a minimum number of events are faded. Decisions: D19.
+   weather-sensitive stops and lines. Results based on fewer trains than a minimum (100 by default, adjustable in
+   the Findings filters, fixed in the live view) are faded. Decisions: D19.
 
 4. **Check it.** `pytest dashboard/tests` runs the classification tests and every view against fake data (no cloud
    needed). `python dashboard/check_classification.py --date 2026-11-25` (pipeline key, repository venv) compares the
    dashboard's classification with `dim_weather_hour` for a loaded day and fails on any difference.
+   To see the coloured badges when the weather is calm, open the live view with a past hour of this year, e.g.
+   http://localhost:8501/?test_hour=2026-11-29T06:00 (Swiss time): it shows the hour measured by then, marked as
+   test mode.
+
+5. **Point it at another project** (e.g. from a test project to the team's production project). No code changes:
+   the dashboard reads the project from `.env`, the same `GCP_PROJECT_ID` and `BQ_DATASET` as the pipeline, so both
+   always use the same project. In the other project, `terraform apply` must have created the dashboard account
+   (`terraform output dashboard_service_account_email`). Then:
+
+   ```sh
+   gcloud iam service-accounts keys create secrets/dashboard-key.json \
+       --iam-account=rail-weather-dashboard@<other-project-id>.iam.gserviceaccount.com   # replaces the old key file
+   # .env: GCP_PROJECT_ID=<other-project-id>
+   docker compose --profile dashboard up -d dashboard    # recreates the container with the new settings
+   ```
+
+   Without Docker, restart `streamlit run dashboard/app.py`. A restart also clears the dashboard's one-hour cache.
+   Delete the key of the old project in its console (IAM → Service accounts → Keys) once it isn't needed.
 
 **Stop and reset**
 
@@ -414,31 +433,15 @@ convention ([Conventional Commits](https://www.conventionalcommits.org/)) are de
 
 ## 9. Known limitations
 
-Most limitations come from the sources themselves. The right column shows how the pipeline deals
-with each one.
-
-| Limitation | How we handle it |
+| Limitation | What it means and how we handle it |
 |---|---|
-| Ist-Daten has no cause of delay | Results are reported as correlations and conditional probabilities, not causal effects |
-| Planned closures look like disruptions (8 Oct 2026: 496 of the 558 cancelled stop events were on the S9, 46 percent of its stop events) | Flagged by a rule (30 percent and 20 cancelled stop events of a line per day); those rows are kept but left out of the weather comparison (D18). The rule rests on one known closure, so it is a working value |
-| Journeys without real-time data are missing from Ist-Daten entirely | Can't be detected in the data; documented |
-| About 1 % of times are only forecasts (`PROGNOSE`) | Flagged and kept, without a delay value, so they stay countable (D7) |
-| Weather is measured at five stations, up to 14 km from a stop | Distance and altitude difference are stored per stop, so weak matches can be identified (D4) |
-| Snow, thunderstorms and icy conditions aren't measured directly; automatic snow depth isn't quality-checked | Derived from precipitation, temperature and gusts; snow is treated as the least reliable weather type |
-| MeteoSwiss warning levels are defined for regional forecasts | Applied to measured station values; documented with the severity levels |
-| Weather (UTC, hour labelled by its end) and trains (Swiss local time) use different times | Converted in the staging join (D15); a train after midnight gets its weather once the next day is loaded |
-| Weather ingestion reads the "recent" files, so backfills work within the current year | The yearly "historical" files and the monthly Ist-Daten archive are **not added yet**: the cloud tables hold only a few days (8 October, 24 to 26 November 2026), so the findings of the aggregate prove nothing yet |
-| Download links are read from the dataset pages | The source check fails with a clear message if a page changes (D8) |
-| The dashboard's "current risk" is not a live prediction | It combines the latest weather measurement with historical probabilities from the batch pipeline, and shows the scope and number of events it rests on (D19) |
-| The weather rules exist twice: in SQL for the pipeline and in Python for the dashboard's current measurement | `dashboard/check_classification.py` compares both on a loaded day; tests compare the Python rules with a row-by-row version of the SQL (D19) |
-| Frost and icy conditions use the ground temperature at LUZ but the air temperature at the other four stations | Stops served by LUZ get frost hours more often, so station comparisons for frost and icy are biased; the dashboard says so next to them. To be decided by the team (D18) |
-| The severity thresholds of the weather types are our own working values, except rain level 3 (20 mm in 12 h) | Kept in one file and described in `dim_weather_severity`; to be checked against the MeteoSwiss threshold tables before results are reported (D18) |
-| A weather station can miss a measurement for hours or days (LUZ rain on 8 to 10 November 2026: 7, 0 and 17 of 24 hours) | A day where a station has no value at all for a core parameter fails validation and does not reach the curated tables; hours with a gap are classified unknown (NULL), never calm. MeteoSwiss may correct the file later, and a rerun of the day picks it up |
-| Delay threshold (3 minutes) and the weekday/weekend split are simple choices | One variable in the SQL; public holidays count as weekdays (D18) |
-| The schedule only fires while the laptop and Docker run | After a longer stop Kestra replays the missed days when it starts (observed on 27 November 2026 for the local flow, which had not run since 19 October). A VM would remove the dependency but costs 13 to 27 USD a month of the 50 USD credit (D17) |
-| Terraform state is a local file; one person at a time can run `apply`, and losing the file means importing the resources again | Acceptable for two people; a GCS backend would be the fix |
-| `allow_destroy_with_data = true` lets `terraform destroy` delete data; the service account key is a long-lived file | Chosen for a student project that is destroyed at the end; production would set it to `false` and use keyless authentication |
-| Two paths (PostgreSQL and cloud) must both be kept working | The scripts are shared (`--target`); the local path is the development path and is not scheduled (D17) |
+| **Correlation, not cause** | Ist-Daten has no cause of delay, and journeys without real-time data are missing entirely. Results are shares and conditional probabilities, always compared with calm weather at the same stops and times. Planned line closures would look like weather disruptions, so a rule flags them and leaves them out of the comparison; it rests on one known closure (8 Oct 2026, S9) and is a working value (D18) |
+| **Weather is approximated** | Five stations stand for the canton, up to 14 km from a stop (distance and altitude difference are stored per stop, D4). Snow, thunderstorms and icy conditions are derived from precipitation, temperature and gusts, not measured. The severity thresholds are our own working values except rain level 3 (MeteoSwiss level 2), and frost/icy use the ground temperature at LUZ but the air temperature elsewhere, which biases station comparisons for those two types (D18). Hours with a missing measurement are classified unknown, never calm; a day without any value for a station fails validation |
+| **Short history so far** | The weather ingestion reads the "recent" files, so backfills work within the current year; the yearly archive files are not added yet. With a few weeks loaded, severe weather is rare in the data and its results rest on few events: the dashboard shows the number of events behind every result and fades those below a minimum. Its live view is a lookup of these historical shares, not a forecast (D19) |
+| **Runs from a laptop** | Kestra stays local to keep the cloud cost near zero (D12): the schedule only fires while the laptop and Docker run, and after a longer stop Kestra replays the missed days (cloud runs queue one at a time, D17). The Terraform state is a local file (one person runs `apply`), the service account key is a long-lived file, and `terraform destroy` deletes the data, which is intended for a student project; production would use a remote state, keyless authentication and deletion protection |
+
+Smaller trade-offs (time zones of the two sources, forecast-only times, the 3-minute delay threshold, the weather
+rules kept in SQL and in the dashboard) are explained with their decisions in [docs/decisions.md](docs/decisions.md).
 
 ## 10. Data attribution
 

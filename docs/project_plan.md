@@ -57,9 +57,10 @@ A = Emre Sen, B = Theodora Haimoff. Completed items are checked off in this file
 - [x] Data-quality checks (duplicates, missing hours, parsable times, lake equals BigQuery); share of forecast-only times is flagged, not checked (B)
 - [x] Verification queries answering the analytical questions (`sql/verification_bigquery.sql`); results only meaningful once the history is loaded (A + B)
 - [x] Final architecture incl. evolution from v0.1 (`docs/architecture/architecture_v1.0.md`) (A + B)
-- [ ] Streamlit dashboard: findings view on the aggregate table (B)
-- [ ] Streamlit dashboard: current-risk view with latest MeteoSwiss measurement (B)
-- [ ] Dashboard container in Docker Compose, documented setup (A + B)
+- [x] Streamlit dashboard: findings view on the aggregate table (B)
+- [x] Streamlit dashboard: current-risk view with latest MeteoSwiss measurement (B)
+- [x] Dashboard container in Docker Compose (profile `dashboard`), read-only service account, documented setup (B; review A)
+- [ ] Dashboard run against the loaded history: screenshots in `docs/evidence/`, `check_classification.py` output (A + B)
 - [x] Known limitations documented (README section 9) (A + B)
 - [ ] Reproducibility test from a fresh clone (A + B)
 

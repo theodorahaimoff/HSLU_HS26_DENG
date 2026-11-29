@@ -3,6 +3,39 @@
 Design decisions for the pipeline, with the reason and where the idea comes from.
 Newest first within each section. Status is **Decided** unless marked otherwise.
 
+## Dashboard (29 Nov 2026)
+
+### D19 · Dashboard: read-only account, rates from the aggregate, delays from the fact, lookup with fallback
+**Access.** The Streamlit dashboard runs as its own service account (`rail-weather-dashboard`, Terraform) with
+BigQuery Data Viewer on the curated dataset and Job User on the project: no bucket, no raw or staging zone, no
+write right. It never uses the pipeline key, so a leaked dashboard key can't change or delete data (least
+privilege, Week 4). Every query passes the user's choices as query parameters and has a cost guard
+(`maximum_bytes_billed`, 1 GB). It runs in its own image, behind a Compose profile, so the local pipeline still
+starts without a cloud project.
+
+**Which table answers what.** Shares (late, cancelled) come from `agg_weather_punctuality`, which stores counts,
+so they can be added up over any selection and divided afterwards. Typical delays (median, 90th percentile) come
+from `fact_stop_event`: a median of the aggregate's medians is not a median. A query always selects one weather
+type, because a stop event appears once per type in the aggregate. Departures and arrivals are never mixed (D2).
+Every comparison is against calm weather in the same selection, and every result below a minimum number of events
+(100 by default) is faded, with a 95 % interval on each share. Analysts can change that threshold
+in the Findings filters; the live view keeps it fixed, because travellers shouldn't have to tune a
+statistics setting. The page was first called "current risk" (architecture v0.1) and renamed to "live
+view" because it shows the latest measurement, not a risk estimate. A test mode (`?test_hour=` in the address)
+shows a past hour of this year instead, to check the classification on real weather and for screenshots; the page
+marks it clearly, and it reads the same MeteoSwiss files.
+
+**Live view = lookup, not prediction.** The dashboard reads the latest hourly values of the stop's weather
+station from the MeteoSwiss `_h_now` file (found through the STAC API like D14; the `_h_recent` file is added when
+the 12-hour window needs yesterday), classifies them and looks the conditions up in the aggregate. It narrows down
+as far as the history allows: this stop at this day type and time band, then this stop, then all stops at this
+time, then all stops; the calm baseline comes from the same scope, and the view shows which scope it used and on
+how many events it rests. Trade-off: the classification rules now exist twice, in SQL (`11_dim_weather_hour.sql`)
+and in Python (`dashboard/classify.py`). Two checks keep them equal: unit tests compare the Python rules with a
+row-by-row version written like the SQL, and `dashboard/check_classification.py` compares them with
+`dim_weather_hour` on a loaded day. The alternative, loading the current hour through the pipeline, would make the
+dashboard depend on a run more often than daily, which the batch design (D5) does not have.
+
 ## Cloud path (27 Nov 2026, final)
 
 ### D18 · Curated model: grain per table, partitioning, working values

@@ -44,7 +44,7 @@ block-beta
   block:USE:1
     columns 1
     T4["Users"]
-    D["<b>Streamlit dashboard</b><br/>findings, current risk"]
+    D["<b>Streamlit dashboard</b><br/>live view, findings"]
     space
     V["<b>Verification queries</b><br/>sql/verification_bigquery.sql"]
   end
@@ -76,7 +76,7 @@ block-beta
 **Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions
 resources) · dotted arrow and dashed box = not part of the production path: PostgreSQL is the
 development path from the midterm. The dashboard reads the curated tables with a read-only service account,
-plus the latest MeteoSwiss hour for its current-risk view (D19).
+plus the latest MeteoSwiss hour for its live view (D19).
 Kestra keeps its own execution history in a separate database (`kestra-db`, not drawn).
 
 The production path never touches the local PostgreSQL: the sources are read by a Python task, written to

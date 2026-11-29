@@ -106,9 +106,9 @@ the counts, so they can be added up over any selection (for example all lines of
 The curated tables are presented in a Streamlit dashboard with two views:
 
 - **Findings:** delay and cancellation rates by weather type and severity, compared with the calm/dry baseline; most weather-sensitive stations and lines; number of observations per result.
-- **Current risk:** the user selects a station; the dashboard fetches the latest available MeteoSwiss measurement for the assigned weather station, applies the same severity classification as the pipeline, and looks up the historical delay/cancellation probability for those conditions.
+- **Live view:** the user selects a station; the dashboard fetches the latest available MeteoSwiss measurement for the assigned weather station, applies the same severity classification as the pipeline, and looks up the historical delay/cancellation probability for those conditions.
 
-The current-risk view is a lookup, not a prediction model: the pipeline itself stays a
+The live view is a lookup, not a prediction model: the pipeline itself stays a
 batch pipeline, and the dashboard only reads its results plus one current weather value.
 
 ## Limitations of the interpretation
