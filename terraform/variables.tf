@@ -44,3 +44,9 @@ variable "allow_destroy_with_data" {
   type        = bool
   default     = true
 }
+
+variable "dashboard_service_account_id" {
+  description = "Account ID of the read-only service account the Streamlit dashboard runs as."
+  type        = string
+  default     = "rail-weather-dashboard"
+}

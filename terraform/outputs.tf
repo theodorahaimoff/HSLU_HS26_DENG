@@ -22,3 +22,8 @@ output "pipeline_service_account_email" {
   description = "Service account the pipeline runs as. Create its key with gcloud (see README)."
   value       = google_service_account.pipeline.email
 }
+
+output "dashboard_service_account_email" {
+  description = "Read-only service account of the dashboard. Create its key with gcloud (see README, dashboard)."
+  value       = google_service_account.dashboard.email
+}

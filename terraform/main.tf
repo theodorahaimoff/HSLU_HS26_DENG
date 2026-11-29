@@ -90,3 +90,28 @@ resource "google_project_iam_member" "pipeline_jobs" {
   role    = "roles/bigquery.jobUser"
   member  = "serviceAccount:${google_service_account.pipeline.email}"
 }
+
+# --- Service account for the dashboard (read only) -----------------------------
+# The Streamlit dashboard only reads the curated tables. It gets its own account instead of the
+# pipeline key, so a leaked dashboard key cannot change or delete data (least privilege, Week 4).
+# No rights on the bucket, the raw zone or the staging zone.
+resource "google_service_account" "dashboard" {
+  project      = var.project_id
+  account_id   = var.dashboard_service_account_id
+  display_name = "Rail weather dashboard (read only)"
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_bigquery_dataset_iam_member" "dashboard_curated" {
+  dataset_id = google_bigquery_dataset.zones["curated"].dataset_id
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${google_service_account.dashboard.email}"
+}
+
+# Reading a table with SQL is a query job, and jobUser is only available at project level.
+resource "google_project_iam_member" "dashboard_jobs" {
+  project = var.project_id
+  role    = "roles/bigquery.jobUser"
+  member  = "serviceAccount:${google_service_account.dashboard.email}"
+}
