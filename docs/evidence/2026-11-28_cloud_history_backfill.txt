@@ -1,0 +1,59 @@
+# Kestra executions of rail_weather_cloud_daily on 28 Nov 2026 (history backfill, trigger dates 10 Oct to 24 Nov 2026, plus the catch-up run of 28 Nov)
+# operating day = scheduled date minus one day. Times are UTC.
+
+2026-11-27  SUCCESS     1.9 min  started 2026-11-28T10:33:50
+2026-10-07  KILLED     30.1 min  started 2026-11-28T10:35:44
+2026-10-09  SUCCESS     1.7 min  started 2026-11-28T10:36:51
+2026-10-10  SUCCESS     1.5 min  started 2026-11-28T10:38:34
+2026-10-11  SUCCESS     1.4 min  started 2026-11-28T10:40:07
+2026-10-12  SUCCESS     1.6 min  started 2026-11-28T10:41:32
+2026-10-13  SUCCESS     1.6 min  started 2026-11-28T10:43:06
+2026-10-14  SUCCESS     1.6 min  started 2026-11-28T10:44:40
+2026-10-15  SUCCESS     1.7 min  started 2026-11-28T10:46:18
+2026-10-16  SUCCESS     1.5 min  started 2026-11-28T10:47:58
+2026-10-17  SUCCESS     1.5 min  started 2026-11-28T10:49:26
+2026-10-18  SUCCESS     1.3 min  started 2026-11-28T10:50:54
+2026-10-19  SUCCESS     1.6 min  started 2026-11-28T10:52:15
+2026-10-20  SUCCESS     1.6 min  started 2026-11-28T10:53:49
+2026-10-21  SUCCESS     1.5 min  started 2026-11-28T10:55:23
+2026-10-22  SUCCESS     1.5 min  started 2026-11-28T10:56:55
+2026-10-23  SUCCESS     1.6 min  started 2026-11-28T10:58:28
+2026-10-24  SUCCESS     1.5 min  started 2026-11-28T11:00:04
+2026-10-25  SUCCESS     1.3 min  started 2026-11-28T11:01:37
+2026-10-26  SUCCESS     1.5 min  started 2026-11-28T11:02:57
+2026-10-27  SUCCESS     1.5 min  started 2026-11-28T11:04:30
+2026-10-28  SUCCESS     1.5 min  started 2026-11-28T11:06:00
+2026-10-29  SUCCESS     1.5 min  started 2026-11-28T11:07:32
+2026-10-30  SUCCESS     1.6 min  started 2026-11-28T11:09:06
+2026-10-31  SUCCESS     1.4 min  started 2026-11-28T11:10:40
+2026-11-01  SUCCESS     1.3 min  started 2026-11-28T11:12:07
+2026-11-02  SUCCESS     1.6 min  started 2026-11-28T11:13:28
+2026-11-03  SUCCESS     1.5 min  started 2026-11-28T11:15:03
+2026-11-04  SUCCESS     1.5 min  started 2026-11-28T11:16:33
+2026-11-05  SUCCESS     1.5 min  started 2026-11-28T11:18:03
+2026-11-06  SUCCESS     1.5 min  started 2026-11-28T11:19:32
+2026-11-07  SUCCESS     1.4 min  started 2026-11-28T11:21:04
+2026-11-08  SUCCESS     1.4 min  started 2026-11-28T11:22:31
+2026-11-09  FAILED      1.1 min  started 2026-11-28T11:23:53
+2026-11-10  SUCCESS     1.5 min  started 2026-11-28T11:25:00
+2026-11-11  SUCCESS     1.5 min  started 2026-11-28T11:26:32
+2026-11-12  SUCCESS     1.6 min  started 2026-11-28T11:28:05
+2026-11-13  SUCCESS     1.5 min  started 2026-11-28T11:29:39
+2026-11-14  SUCCESS     1.4 min  started 2026-11-28T11:31:11
+2026-11-15  SUCCESS     1.4 min  started 2026-11-28T11:32:35
+2026-11-16  SUCCESS     1.6 min  started 2026-11-28T11:33:57
+2026-11-17  SUCCESS     1.5 min  started 2026-11-28T11:35:31
+2026-11-18  SUCCESS     1.6 min  started 2026-11-28T11:37:04
+2026-11-19  SUCCESS     1.6 min  started 2026-11-28T11:38:41
+2026-11-20  SUCCESS     1.5 min  started 2026-11-28T11:40:15
+2026-11-21  SUCCESS     1.4 min  started 2026-11-28T11:41:47
+2026-11-22  SUCCESS     1.3 min  started 2026-11-28T11:43:13
+2026-11-23  SUCCESS     1.5 min  started 2026-11-28T11:44:34
+
+46 successful runs, total 1.16 h, mean 1.5 min per day
+
+Notes:
+  2026-10-07  KILLED  first attempt with a window starting before the daily files: the dataset page lists 2026-10-09 to 2026-11-27 only; stopped by hand, window corrected
+  2026-11-09  FAILED  validate_day: 1 of 17 checks failed (LUZ has no rain value for 9 Nov 2026); expected, see README section 9
+
+2026-11-28  SUCCESS  scheduled run of 29 Nov 2026, 09:00 (laptop and Docker had stayed on): nobody started it by hand
