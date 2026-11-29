@@ -75,7 +75,7 @@ Details (schema, volume, quality risks): [docs/data_sources.md](docs/data_source
 ```mermaid
 %%{init: {"block": {"padding": 30}}}%%
 block-beta
-  columns 4
+  columns 5
   block:EXT:1
     columns 1
     T1["External sources"]
@@ -94,13 +94,14 @@ block-beta
     space
     PG[("<b>PostgreSQL</b><br/>development path only")]
   end
-  block:GCP:1
-    columns 1
-    T3["Google Cloud · europe-west6"]
-    TF["<b>Terraform</b><br/>bucket, datasets, service account, roles"]
+  block:GCP:2
+    columns 2
+    T3["Google Cloud · europe-west6"]:2
     space
     G[("<b>GCS data lake</b><br/>Parquet, one object per table and day")]
     space
+    space
+    TF["<b>Terraform</b><br/>bucket, datasets, service account, roles"]
     B[("<b>BigQuery</b><br/>raw → staging views → curated")]
   end
   block:USE:1
@@ -127,15 +128,15 @@ block-beta
   classDef box fill:#ffffff,stroke:#444,color:#111
   classDef later fill:#ffffff,stroke:#999,color:#666,stroke-dasharray:4 3
   class T1,T2,T3,T4 title
-  class S1,S2,S3,K,I,TF,G,B,V box
-  class PG,D later
+  class S1,S2,S3,K,I,TF,G,B,V,D box
+  class PG later
   style EXT fill:#f4f4f4,stroke:#8a8a8a
   style DC fill:#eaf2fb,stroke:#2f6db3
   style GCP fill:#eaf6ee,stroke:#2e8b57
   style USE fill:#fdf4e6,stroke:#b37a2f
 ```
 
-**Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions resources) · dotted arrow and dashed boxes = not part of the production path (PostgreSQL is the development path from the midterm; the Streamlit dashboard is not built yet). Kestra keeps its execution history in its own database (kestra-db), separate from the pipeline data.
+**Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions resources) · dotted arrow and dashed box = not part of the production path (PostgreSQL is the development path from the midterm). The dashboard reads the curated tables with a read-only account, plus the latest MeteoSwiss hour for its current-risk view (D19). Kestra keeps its execution history in its own database (kestra-db), separate from the pipeline data.
 
 Kestra runs the daily flow `check_transport_source → ingest_transport → ingest_weather → load_bigquery →
 validate_day → transform` for the previous operating day. The ingestion tasks write one Parquet object per
@@ -164,7 +165,7 @@ with the decision it supports.
 ├── .gitignore                      # secrets, data files, Terraform state, IDE files
 ├── .env.example                    # example configuration; copy to .env (never committed)
 ├── requirements.txt                # Python dependencies, pinned (pipeline image and notebooks)
-├── compose.yaml                    # PostgreSQL, pgAdmin, Kestra and Kestra's database
+├── compose.yaml                    # PostgreSQL, pgAdmin, Kestra and Kestra's database; dashboard (profile)
 ├── Dockerfile                      # image that Kestra uses to run the ingestion scripts
 ├── .dockerignore
 ├── secrets/                        # service account key, created by you (ignored by Git)
@@ -187,7 +188,7 @@ with the decision it supports.
 ├── sql/                            # schema.sql, verification.sql (PostgreSQL); bigquery/schema.sql, verification_bigquery.sql (BigQuery)
 ├── transformations/                # PostgreSQL staging views; bigquery/: staging views, dimensions, fact, aggregate
 ├── terraform/                      # GCP infrastructure: bucket, three datasets, service account, roles
-├── dashboard/                      # Streamlit dashboard (planned, final)
+├── dashboard/                      # Streamlit dashboard: app, views, classification, own Dockerfile and requirements, tests
 └── data/                           # downloaded source files, one folder per source, not committed
 ```
 
@@ -197,7 +198,8 @@ with the decision it supports.
 > operating days, including a rerun, a backfill and a source file with duplicate rows. The cloud pipeline
 > (section "Cloud pipeline" below) was tested on 27 November 2026: stop list, daily flow in Kestra, a two-day
 > backfill, a rerun with identical counts and two failure cases; see [docs/evidence/](docs/evidence/). The history
-> of one year is not loaded yet (see section 9), and the dashboard is still to be built.
+> of one year is not loaded yet (see section 9). The dashboard (section "Dashboard" below) is tested against fake
+> data; its results are only meaningful once the history is loaded.
 >
 > Two paths use the same scripts: **local** (steps 1 to 6, PostgreSQL, no cloud account needed, for development
 > and for reviewers without a Google Cloud project) and **cloud** (production: GCS and BigQuery).
@@ -283,7 +285,8 @@ Set a budget alert first (Billing → Budgets, e.g. 10 USD) so nothing can surpr
    ```
 
 2. **Create the infrastructure.** Terraform creates the bucket, the three BigQuery datasets (raw, staging, curated),
-   the pipeline service account and its roles (object admin on the bucket, data editor on the datasets, job user on the project).
+   the pipeline service account and its roles (object admin on the bucket, data editor on the datasets, job user on the project),
+   and the read-only dashboard service account (data viewer on the curated dataset, job user on the project).
 
    ```sh
    cd terraform
@@ -333,7 +336,8 @@ Set a budget alert first (Billing → Budgets, e.g. 10 USD) so nothing can surpr
 
 8. **Verify.** Run the queries of `sql/verification_bigquery.sql` in the BigQuery console after replacing
    `your-gcp-project-id` (rows per day, duplicates, partitioning and clustering, delays, the weather classification, and the
-   answers to the analytical questions of [docs/use_case.md](docs/use_case.md)). The `validate_day` task runs 17 checks on every day.
+   answers to the analytical questions of [docs/use_case.md](docs/use_case.md)). After a backfill, query 16 must return no rows
+   (the rolling weather windows are complete). The `validate_day` task runs 17 checks on every day.
    Output of a tested run: [docs/evidence/2026-11-27_bigquery_verification_output.txt](docs/evidence/2026-11-27_bigquery_verification_output.txt).
 
 9. **Without Kestra** (optional): install `requirements.txt` into a Python 3.13 environment and run the steps by hand.
@@ -354,6 +358,41 @@ Set a budget alert first (Billing → Budgets, e.g. 10 USD) so nothing can surpr
     ```sh
     cd terraform && terraform destroy
     ```
+
+### Dashboard (Streamlit)
+
+The dashboard reads the curated tables in BigQuery, so the cloud pipeline must have loaded at least a few days
+first. It runs as its own read-only service account and never uses the pipeline key.
+
+1. **Create the dashboard key** (the account was created by `terraform apply`; the key by hand, never committed):
+
+   ```sh
+   gcloud iam service-accounts keys create secrets/dashboard-key.json \
+       --iam-account=rail-weather-dashboard@<your-project-id>.iam.gserviceaccount.com
+   ```
+
+   In `.env`: `GCP_PROJECT_ID`, `BQ_DATASET` (as for the pipeline) and `DASHBOARD_CREDENTIALS=secrets/dashboard-key.json`.
+
+2. **Start it in Docker** (it has its own image and only starts with its profile, so `docker compose up` for the local
+   pipeline still works without a cloud project):
+
+   ```sh
+   docker compose --profile dashboard up -d --build dashboard
+   ```
+
+   Open http://localhost:8501. Without Docker: `pip install -r dashboard/requirements.txt`, then
+   `streamlit run dashboard/app.py`.
+
+3. **What you see.** *Current risk*: choose a stop; the dashboard reads the latest hourly MeteoSwiss values of its
+   weather station (`_h_now` file, STAC API), classifies them with the same rules as the pipeline and looks up how
+   often trains were late or cancelled in those conditions, at this stop and time of day if there is enough
+   history, otherwise more widely (the scope is shown). *Findings*: shares of late departures or arrivals and
+   cancellations per weather type and severity against calm weather, typical delays, time of day, and the most
+   weather-sensitive stops and lines. Results below a minimum number of events are faded. Decisions: D19.
+
+4. **Check it.** `pytest dashboard/tests` runs the classification tests and every view against fake data (no cloud
+   needed). `python dashboard/check_classification.py --date 2026-11-25` (pipeline key, repository venv) compares the
+   dashboard's classification with `dim_weather_hour` for a loaded day and fails on any difference.
 
 **Stop and reset**
 
@@ -390,7 +429,9 @@ with each one.
 | Weather (UTC, hour labelled by its end) and trains (Swiss local time) use different times | Converted in the staging join (D15); a train after midnight gets its weather once the next day is loaded |
 | Weather ingestion reads the "recent" files, so backfills work within the current year | The yearly "historical" files and the monthly Ist-Daten archive are **not added yet**: the cloud tables hold only a few days (8 October, 24 to 26 November 2026), so the findings of the aggregate prove nothing yet |
 | Download links are read from the dataset pages | The source check fails with a clear message if a page changes (D8) |
-| The dashboard's "current risk" is not a live prediction | It combines the latest weather measurement with historical probabilities from the batch pipeline |
+| The dashboard's "current risk" is not a live prediction | It combines the latest weather measurement with historical probabilities from the batch pipeline, and shows the scope and number of events it rests on (D19) |
+| The weather rules exist twice: in SQL for the pipeline and in Python for the dashboard's current measurement | `dashboard/check_classification.py` compares both on a loaded day; tests compare the Python rules with a row-by-row version of the SQL (D19) |
+| Frost and icy conditions use the ground temperature at LUZ but the air temperature at the other four stations | Stops served by LUZ get frost hours more often, so station comparisons for frost and icy are biased; the dashboard says so next to them. To be decided by the team (D18) |
 | The severity thresholds of the weather types are our own working values, except rain level 3 (20 mm in 12 h) | Kept in one file and described in `dim_weather_severity`; to be checked against the MeteoSwiss threshold tables before results are reported (D18) |
 | A weather station can miss a measurement for hours or days (LUZ rain on 8 to 10 November 2026: 7, 0 and 17 of 24 hours) | A day where a station has no value at all for a core parameter fails validation and does not reach the curated tables; hours with a gap are classified unknown (NULL), never calm. MeteoSwiss may correct the file later, and a rerun of the day picks it up |
 | Delay threshold (3 minutes) and the weekday/weekend split are simple choices | One variable in the SQL; public holidays count as weekdays (D18) |

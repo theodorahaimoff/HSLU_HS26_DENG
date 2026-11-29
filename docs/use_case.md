@@ -35,7 +35,7 @@ intensity and gusts only.
 |---|---|---|
 | Rain | `rre150h0` precipitation | Direct; rolling 12 h / 24 h totals for the official levels |
 | Wind | `fu3010h1` gust peak (km/h) | Direct |
-| Heat | `tre200h0`, `tre200hx` air temperature | Direct (aggregated per day) |
+| Heat | `tre200hx` hourly maximum air temperature | Direct, per hour (MeteoSwiss warns on the daily mean, see below) |
 | Frost | `tre200hn` air temperature minimum, `tre005hn` temperature 5 cm above grass | Direct |
 | Snow | `rre150h0` + `tre200h0` (precipitation at around/below 0 °C); `htoauths` snow depth only as a supporting check | Derived (approximation) |
 | Thunderstorm | `rre150h0` rain intensity (mm/h) + `fu3010h1` gusts; no hail or lightning data | Derived (proxy) |
@@ -57,7 +57,13 @@ publishes for its danger levels. Important for the implementation:
   (e.g. level 2 continuous rain north of the Alps, which includes Lucerne: 20 mm in 12 h or
   30 mm in 24 h), so the pipeline computes rolling totals from the hourly values before classifying.
 - Snow thresholds also depend on altitude (below or above 800 m). Escholzmatt (853 m) is the only
-  stop above 800 m, so the classification uses each stop's own altitude.
+  stop above 800 m. Our classification is per weather station and uses the lowland values for every stop;
+  Escholzmatt is classified with its station (see `dim_station`), which is a simplification.
+- Heat warnings use the **daily mean temperature** (level 2 from 25 °C for one or two days, level 3 from 25 °C
+  for at least three days). Our heat type is per hour (hourly maximum of 25 / 30 / 33 °C), because a train
+  meets the weather of its hour; it is our own scale and does not correspond to the warning levels.
+- Wind warnings start at level 2 with gusts of 90 to 110 km/h in the lowlands. Our wind levels (40 / 60 /
+  80 km/h) are all below that: they describe everyday wind, not warning-level storms.
 - Short intense rain in thunderstorms is defined **per hour** (30–50 mm/h and > 50 mm/h),
   which can be applied to the hourly values directly.
 - MeteoSwiss only warns from **level 2** upwards. Everyday conditions below that (e.g. light

@@ -110,6 +110,12 @@ environment variable, so no file is mounted and nothing is in the image or a flo
 the developer's personal login: a missing permission must fail locally, not first in the cloud run.
 Kestra itself stays on the laptop (D12): a VM would cost 13 to 27 USD a month of the 50 USD credit.
 
+**One run at a time.** The cloud daily flow has `concurrency: limit: 1` (others queue). A backfill, and the
+catch-up Kestra starts after the laptop was off, create several executions at once; each also rebuilds the day
+before (D15), so two runs for neighbouring days would replace the same curated partitions at the same time, and
+BigQuery aborts one of two transactions that change the same table. Order still matters for the 12-hour weather
+windows; `sql/verification_bigquery.sql` query 16 checks them after a backfill. Added after review on 29 Nov 2026.
+
 **Tested on 27 Nov 2026** (`docs/evidence/`): the cloud daily flow in Kestra for 25 November, a backfill of
 two days (26 and 27 November as scheduled dates, so 25 and 26 November), a rerun of a loaded day with
 identical counts before and after, a day that was never loaded (validation fails, exit code 1), and

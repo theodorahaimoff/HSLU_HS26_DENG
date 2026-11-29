@@ -12,7 +12,7 @@ repository to show how the design evolved. Reasons for every change are in
 ```mermaid
 %%{init: {"block": {"padding": 30}}}%%
 block-beta
-  columns 4
+  columns 5
   block:EXT:1
     columns 1
     T1["External sources"]
@@ -31,13 +31,14 @@ block-beta
     space
     PG[("<b>PostgreSQL</b><br/>development path only")]
   end
-  block:GCP:1
-    columns 1
-    T3["Google Cloud · europe-west6"]
-    TF["<b>Terraform</b><br/>bucket, datasets, service account, roles"]
+  block:GCP:2
+    columns 2
+    T3["Google Cloud · europe-west6"]:2
     space
     G[("<b>GCS data lake</b><br/>Parquet, one object per table and day")]
     space
+    space
+    TF["<b>Terraform</b><br/>bucket, datasets, service account, roles"]
     B[("<b>BigQuery</b><br/>raw → staging views → curated")]
   end
   block:USE:1
@@ -64,8 +65,8 @@ block-beta
   classDef box fill:#ffffff,stroke:#444,color:#111
   classDef later fill:#ffffff,stroke:#999,color:#666,stroke-dasharray:4 3
   class T1,T2,T3,T4 title
-  class S1,S2,S3,K,I,TF,G,B,V box
-  class PG,D later
+  class S1,S2,S3,K,I,TF,G,B,V,D box
+  class PG later
   style EXT fill:#f4f4f4,stroke:#8a8a8a
   style DC fill:#eaf2fb,stroke:#2f6db3
   style GCP fill:#eaf6ee,stroke:#2e8b57
@@ -73,8 +74,9 @@ block-beta
 ```
 
 **Legend:** unmarked arrows = data flow (batch) · ⚙ = control (Kestra starts tasks, Terraform provisions
-resources) · dotted arrow and dashed boxes = not part of the production path: PostgreSQL is the
-development path from the midterm, the dashboard is not part of this repository's pipeline code yet.
+resources) · dotted arrow and dashed box = not part of the production path: PostgreSQL is the
+development path from the midterm. The dashboard reads the curated tables with a read-only service account,
+plus the latest MeteoSwiss hour for its current-risk view (D19).
 Kestra keeps its own execution history in a separate database (`kestra-db`, not drawn).
 
 The production path never touches the local PostgreSQL: the sources are read by a Python task, written to

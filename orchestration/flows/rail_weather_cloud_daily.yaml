@@ -18,6 +18,18 @@
 id: rail_weather_cloud_daily
 namespace: deng.rail_weather
 
+# One execution at a time; the others wait in a queue. A backfill creates one execution per day, and
+# without a limit they run in parallel: every run also rebuilds the day before (D15), so two runs for
+# neighbouring days would replace the same partitions of the curated tables at the same time, and
+# BigQuery aborts one of two transactions that change the same table. It also keeps parallel
+# downloads of the 660 MB Ist-Daten file from piling up.
+# Order still matters: the rolling 12 h rain/snow totals of a day's first hours need the previous day's
+# weather. After a backfill, check that no hour after the first loaded day has window_hours_12h < 12
+# (sql/verification_bigquery.sql, query 16).
+concurrency:
+  limit: 1
+  behavior: QUEUE
+
 inputs:
   - id: operating_day
     type: STRING

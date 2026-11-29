@@ -155,3 +155,15 @@ WHERE operating_day = '2026-11-25'
 GROUP BY stop_number, line
 ORDER BY stop_events DESC
 LIMIT 10;
+
+-- 16. Rolling weather windows are complete. Expect no rows. The rain/snow levels use the last 12 hours, so the
+--     first hours of a day need the day before. A day built before the previous day was loaded (e.g. a backfill
+--     run out of order) keeps short windows until it is rebuilt. Days whose previous day was never loaded are
+--     left out: their short windows are expected (shown in window_hours_12h).
+SELECT w.operating_day, w.station, COUNTIF(w.window_hours_12h < 12) AS hours_with_short_window
+FROM `your-gcp-project-id.rail_weather.dim_weather_hour` AS w
+WHERE DATE_SUB(w.operating_day, INTERVAL 1 DAY) IN (
+    SELECT DISTINCT operating_day FROM `your-gcp-project-id.rail_weather.dim_weather_hour`)
+GROUP BY w.operating_day, w.station
+HAVING COUNTIF(w.window_hours_12h < 12) > 0
+ORDER BY w.operating_day, w.station;
