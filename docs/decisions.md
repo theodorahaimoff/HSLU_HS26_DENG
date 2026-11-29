@@ -61,7 +61,8 @@ the findings view. Honest limit: one day is about 5,500 rows, well under a megab
 neither partitioning nor clustering saves money, and the whole fact table for a year (about 2 million
 rows) is well under a gigabyte. We chose them because the replace-the-day logic needs partitions
 anyway, and because they are what a table 100 times larger would need. With the first four days a
-filtered query on the fact table reads about 0.1 MB (`sql/verification_bigquery.sql`, query 15).
+filtered query on the fact table reads about 0.1 MB (`sql/verification_bigquery.sql`, query 15); with 51 days
+the table has 275,574 rows and a query for one day still reads that day only.
 
 **Replace-the-day for derived tables.** `fact_stop_event` and `dim_weather_hour` are rebuilt by a
 script: a temporary table with the new rows, then `DELETE` and `INSERT` for the day in one transaction.
@@ -94,7 +95,9 @@ events on that day.** The earlier proposal was "nearly all trips cancelled". The
 contradicts it: on 8 October the S9 had 496 of 1,084 stop events cancelled (46 percent), because a
 closure covers part of a line's day. The busiest normal line that day had 7 percent (RE7, 21 of 288).
 A 90 percent rule found nothing; the 30 percent rule flags S9 on 8 October and nothing on 24 to
-26 November. Evidence for two lines on four days only: a working value. Flagged rows stay in the fact
+26 November. On the 51 loaded days the rule flags nine line days: S9 (8, 9 October), IRVAE (24, 25 October),
+IR70 and IR75 (7, 8 November) and S41 (17 November). They look like planned construction (weekends, repeated
+consecutive days) but are not checked against the SBB construction information: a working value. Flagged rows stay in the fact
 table and are left out of the aggregate.
 
 **Known simplifications:** day type is weekday or weekend by calendar (public holidays count as
@@ -153,6 +156,14 @@ windows; `sql/verification_bigquery.sql` query 16 checks them after a backfill. 
 two days (26 and 27 November as scheduled dates, so 25 and 26 November), a rerun of a loaded day with
 identical counts before and after, a day that was never loaded (validation fails, exit code 1), and
 8 October for the closure rule (D18).
+
+**Loaded on 28 Nov 2026:** a backfill of the trigger dates 10 October to 24 November (operating days 9 October to
+23 November, 46 days, 1.5 minutes each) on top of the days already there: 51 days in total, 8 October to
+27 November. 9 November failed `validate_day` as designed (LUZ rain); the run of 10 November rebuilt it with
+the missing hours as unknown. The first attempt began at 7 October and failed in `check_transport_source`: the
+dataset page lists daily files for the last 50 days only (here 9 October to 27 November), older days are in the
+monthly archive that we do not read. First results and caveats: [findings.md](findings.md); evidence:
+`2026-11-28_cloud_history_backfill.txt`.
 
 ## Source data (19 Oct 2026, after loading 9 October)
 
@@ -323,12 +334,14 @@ if data is a day old. Streaming would add cost and complexity without benefit.
 
 - ~~Delay threshold~~ Working value 3 minutes, both measures kept (D18). To be confirmed by the team.
 - ~~Planned closures~~ Rule changed after checking 8 October: 30 percent and 20 cancelled events (D18).
-  Check more days with a closure when the history is loaded.
+  Nine line days are flagged on the 51 days (see D18); not yet compared with the SBB construction information.
 - Thresholds of the weather classification: own working values except rain level 3 (D18). Check them
   against the MeteoSwiss threshold tables before results are reported.
 - History to load: one year (October 2025 to September 2026) is possible from the v2 archive (D13), but
-  not loaded yet. The cloud path currently holds 8 October and 24 to 26 November 2026. Weather for
-  October to December 2025 also needs the yearly "historical" files (D14).
+  not loaded. The cloud path holds the 51 days 8 October to 27 November 2026: the daily files of the source
+  cover the last 50 days only. Going further back needs the monthly archive (the transport loader would have to
+  read the ZIPs, not written) and, for October to December 2025, the yearly "historical" weather files (D14).
+  Decision for the final: we report the 51 days and say that winter is missing (findings.md).
 - Republished files: the Ist-Daten file for 13 October changed again on 15 October. Reloading the
   day before yesterday as well would pick up such corrections. (The 09:00 schedule itself is safe:
   transport is there by about 05:15, weather by about 04:40.)

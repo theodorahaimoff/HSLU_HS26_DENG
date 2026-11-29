@@ -137,7 +137,7 @@ station and hour) and one aggregate that answers the questions of [../use_case.m
 | Situation | What happens |
 |---|---|
 | The same day runs twice | The lake object is overwritten, the raw partition is replaced by a load job, the fact and weather partitions are deleted and inserted in one transaction. Counts stay the same ([evidence](../evidence/2026-11-27_cloud_rerun_and_failure_cases.txt)) |
-| Backfill over several days | Kestra creates one execution per scheduled date, each for its own day; tested with two days |
+| Backfill over several days | Kestra creates one execution per scheduled date, each for its own day, one after the other; tested with two days and with 46 days (1.5 minutes each, [evidence](../evidence/2026-11-28_cloud_history_backfill.txt)). The source offers daily files for the last 50 days only |
 | The source file is late | `check_transport_source` retries for up to 90 minutes, then fails |
 | The source changes its columns | The ingestion script fails with the column names; the retries fail the same way, nothing is loaded |
 | A load is interrupted | A GCS object and a BigQuery partition are replaced completely or not at all; a transformation is one transaction |

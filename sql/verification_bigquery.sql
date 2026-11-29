@@ -60,9 +60,10 @@ FROM `your-gcp-project-id.rail_weather.fact_stop_event`
 GROUP BY operating_day
 ORDER BY operating_day;
 
--- 7. Stop events without a weather classification. Expect only trains after midnight (calendar day = operating
---    day + 1) of the LAST loaded day (about 200); every earlier day has none, because the next day's run
---    rebuilds the day before.
+-- 7. Stop events without a weather classification (is_calm is NULL when a weather type is unknown). Expect two
+--    kinds of rows: trains after midnight (calendar day = operating day + 1) of the LAST loaded day (about 200),
+--    and the days with a weather gap: LUZ rain on 8 to 10 Nov 2026 (about 6,000 stop events at the stops served
+--    by LUZ, left out of the aggregate on purpose).
 SELECT operating_day,
        DATE(event_scheduled_local) AS calendar_day,
        COUNT(*)                    AS stop_events
@@ -167,3 +168,23 @@ WHERE DATE_SUB(w.operating_day, INTERVAL 1 DAY) IN (
 GROUP BY w.operating_day, w.station
 HAVING COUNTIF(w.window_hours_12h < 12) > 0
 ORDER BY w.operating_day, w.station;
+
+-- 17. Robustness of query 11 for rain: compare rain (level 1 or more) with no rain on the SAME day and in the SAME
+--     time band (cells with at least 100 measured departures on both sides, closures and unknown weather left
+--     out). The naive difference of query 11 mixes in the effect of rainy days and busy hours; this one removes
+--     both. Expect a smaller difference than query 11 (about 1 percentage point instead of 5).
+WITH base AS (
+  SELECT operating_day, time_band, IF(rain_severity >= 1, 1, 0) AS rain,
+         COUNT(*) AS n, COUNTIF(is_late_departure) AS late
+  FROM `your-gcp-project-id.rail_weather.fact_stop_event`
+  WHERE departure_delay_min IS NOT NULL AND NOT is_line_closure AND rain_severity IS NOT NULL
+  GROUP BY operating_day, time_band, rain),
+pair AS (
+  SELECT r.operating_day, r.time_band, r.n AS rain_n, r.late AS rain_late, d.n AS dry_n, d.late AS dry_late
+  FROM base AS r JOIN base AS d USING (operating_day, time_band)
+  WHERE r.rain = 1 AND d.rain = 0 AND r.n >= 100 AND d.n >= 100)
+SELECT COUNT(*)                                                       AS cells,
+       COUNTIF(rain_late / rain_n > dry_late / dry_n)                 AS cells_rain_worse,
+       COUNT(DISTINCT operating_day)                                  AS days,
+       ROUND(100 * SUM(rain_n * (rain_late / rain_n - dry_late / dry_n)) / SUM(rain_n), 2) AS avg_difference_pp
+FROM pair;

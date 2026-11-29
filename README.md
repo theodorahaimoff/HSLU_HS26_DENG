@@ -44,7 +44,8 @@ are made available to users through a **Streamlit dashboard** with two views:
 **Important caveat:** delays and cancellations have many causes (technical faults, staff
 issues, accidents, personal injuries). The data contains no cause information, so results
 are **correlations and conditional probabilities, not causal effects**. See
-[docs/use_case.md](docs/use_case.md).
+[docs/use_case.md](docs/use_case.md). First results on the loaded 52 days, with their limits:
+[docs/findings.md](docs/findings.md).
 
 ## 2. Scope
 
@@ -52,7 +53,7 @@ are **correlations and conditional probabilities, not causal effects**. See
 |---|---|
 | Transport mode | Rail only (`PRODUKT_ID = Zug`, compared case-insensitively) |
 | Region | The 51 rail stops in the canton of Lucerne, mapped to 5 MeteoSwiss stations |
-| Period | Ist-Daten v2, available from 13 July 2025; planned history: one year (October 2025 to September 2026) plus daily updates |
+| Period | Ist-Daten v2 exists from 13 July 2025. Loaded: 52 days, 8 October to 28 November 2026 (the source offers daily files for the last 50 days; the monthly archive is not read, section 9), plus daily updates |
 | Weather granularity | Hourly |
 | Weather types | Rain, wind, heat, frost (measured); snow, thunderstorms, icy conditions (derived) |
 
@@ -174,6 +175,7 @@ with the decision it supports.
 │   ├── data_sources.md             # provenance, schema, volume, quality risks
 │   ├── decisions.md                # design decisions with reasons and sources
 │   ├── project_plan.md             # milestones and backlog
+│   ├── findings.md                 # first results on 52 days and their limits
 │   ├── evidence/                   # screenshots and logs of tested runs
 │   └── architecture/
 │       ├── architecture_v0.1.md    # pitch architecture (kept to show the evolution)
@@ -197,9 +199,10 @@ with the decision it supports.
 > **Status (final):** the local pipeline (steps 1 to 6) was tested in the midterm on eleven consecutive
 > operating days, including a rerun, a backfill and a source file with duplicate rows. The cloud pipeline
 > (section "Cloud pipeline" below) was tested on 27 November 2026: stop list, daily flow in Kestra, a two-day
-> backfill, a rerun with identical counts and two failure cases; see [docs/evidence/](docs/evidence/). The history
-> of one year is not loaded yet (see section 9). The dashboard (section "Dashboard" below) is tested against fake
-> data; its results are only meaningful once the history is loaded.
+> backfill, a rerun with identical counts and two failure cases; on 28 November 2026 the last 50 days (8 October to
+> 27 November) were loaded with a backfill of 46 days in about 70 minutes, and the schedule loaded 28 November on its own the next morning. First results and their limits:
+> [docs/findings.md](docs/findings.md). A longer history is not loaded (see section 9). The dashboard (section
+> "Dashboard" below) reads these curated tables.
 >
 > Two paths use the same scripts: **local** (steps 1 to 6, PostgreSQL, no cloud account needed, for development
 > and for reviewers without a Google Cloud project) and **cloud** (production: GCS and BigQuery).
@@ -328,7 +331,8 @@ Set a budget alert first (Billing → Budgets, e.g. 10 USD) so nothing can surpr
 
 7. **Run it.**
    1. Execute `rail_weather_cloud_stops` once: the stop list goes to the data lake.
-   2. Execute `rail_weather_cloud_daily` with an `operating_day` from the last 50 days, e.g. `2026-11-25`. The six
+   2. Execute `rail_weather_cloud_daily` with an `operating_day` from the last 50 days (the source offers no older daily
+      files), e.g. `2026-11-25`. The six
       tasks end in the curated tables. Execute the same day again: the counts do not change.
    3. Backfill like in step 5 of the local path, on the trigger of `rail_weather_cloud_daily`.
    4. If `validate_day` fails, the day does not reach the curated tables. Read the log: it names the check. A real
@@ -338,7 +342,9 @@ Set a budget alert first (Billing → Budgets, e.g. 10 USD) so nothing can surpr
    `your-gcp-project-id` (rows per day, duplicates, partitioning and clustering, delays, the weather classification, and the
    answers to the analytical questions of [docs/use_case.md](docs/use_case.md)). After a backfill, query 16 must return no rows
    (the rolling weather windows are complete). The `validate_day` task runs 17 checks on every day.
-   Output of a tested run: [docs/evidence/2026-11-27_bigquery_verification_output.txt](docs/evidence/2026-11-27_bigquery_verification_output.txt).
+   Output of a tested run on 52 days: [docs/evidence/2026-11-29_bigquery_verification_output.txt](docs/evidence/2026-11-29_bigquery_verification_output.txt)
+   (the earlier run on four days is `2026-11-27_bigquery_verification_output.txt`). The backfill itself is documented in
+   [docs/evidence/2026-11-28_cloud_history_backfill.txt](docs/evidence/2026-11-28_cloud_history_backfill.txt).
 
 9. **Without Kestra** (optional): install `requirements.txt` into a Python 3.13 environment and run the steps by hand.
    The scripts read `.env` and need no flags besides the day.
@@ -435,9 +441,9 @@ convention ([Conventional Commits](https://www.conventionalcommits.org/)) are de
 
 | Limitation | What it means and how we handle it |
 |---|---|
-| **Correlation, not cause** | Ist-Daten has no cause of delay, and journeys without real-time data are missing entirely. Results are shares and conditional probabilities, always compared with calm weather at the same stops and times. Planned line closures would look like weather disruptions, so a rule flags them and leaves them out of the comparison; it rests on one known closure (8 Oct 2026, S9) and is a working value (D18) |
+| **Correlation, not cause** | Ist-Daten has no cause of delay, and journeys without real-time data are missing entirely. Results are shares and conditional probabilities, always compared with calm weather at the same stops and times. Planned line closures would look like weather disruptions, so a rule flags them and leaves them out of the comparison; it was set on one known closure (8 Oct 2026, S9), flags nine line days on the 52 loaded days and is a working value (D18). The plain rain comparison (13.8 % late against 8.6 %) shrinks to about 1 percentage point on the same day and time band ([docs/findings.md](docs/findings.md)) |
 | **Weather is approximated** | Five stations stand for the canton, up to 14 km from a stop (distance and altitude difference are stored per stop, D4). Snow, thunderstorms and icy conditions are derived from precipitation, temperature and gusts, not measured. The severity thresholds are our own working values except rain level 3 (MeteoSwiss level 2), and frost/icy use the ground temperature at LUZ but the air temperature elsewhere, which biases station comparisons for those two types (D18). Hours with a missing measurement are classified unknown, never calm; a day without any value for a station fails validation |
-| **Short history so far** | The weather ingestion reads the "recent" files, so backfills work within the current year; the yearly archive files are not added yet. With a few weeks loaded, severe weather is rare in the data and its results rest on few events: the dashboard shows the number of events behind every result and fades those below a minimum. Its live view is a lookup of these historical shares, not a forecast (D19) |
+| **Short history so far** | The weather ingestion reads the "recent" files, so backfills work within the current year; the yearly archive files and the monthly Ist-Daten archive are not added (the source offers daily files for the last 50 days only). Loaded: 52 autumn days, 8 October to 28 November 2026; snow occurs on one day, heat and thunderstorms never, so there is no finding about them ([docs/findings.md](docs/findings.md)). Severe weather is rare in the data and its results rest on few events: the dashboard shows the number of events behind every result and fades those below a minimum. Its live view is a lookup of these historical shares, not a forecast (D19) |
 | **Runs from a laptop** | Kestra stays local to keep the cloud cost near zero (D12): the schedule only fires while the laptop and Docker run, and after a longer stop Kestra replays the missed days (cloud runs queue one at a time, D17). The Terraform state is a local file (one person runs `apply`), the service account key is a long-lived file, and `terraform destroy` deletes the data, which is intended for a student project; production would use a remote state, keyless authentication and deletion protection |
 
 Smaller trade-offs (time zones of the two sources, forecast-only times, the 3-minute delay threshold, the weather

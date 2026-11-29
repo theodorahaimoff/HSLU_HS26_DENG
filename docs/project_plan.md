@@ -45,9 +45,10 @@ A = Emre Sen, B = Theodora Haimoff. Completed items are checked off in this file
 
 - [x] Terraform: GCS bucket, three BigQuery datasets (raw, staging, curated), service account and roles (A)
 - [ ] Profiling script: completeness of Lucerne rail data per operator, arrivals and departures separately (B)
-- [ ] Transport backfill from monthly archive (B)
-- [ ] Weather: yearly "historical" files, so backfills reach before 1 January (needed for October to December 2025)
-- [ ] Load the history (one year) with both backfills and rerun the aggregate
+- [ ] Transport backfill from monthly archive (B): not done, the final reports the last 50 days (D13)
+- [ ] Weather: yearly "historical" files, so backfills reach before 1 January: not done, same reason
+- [x] Load the available history: 51 days, 8 October to 27 November 2026, by a Kestra backfill (28 November; `docs/evidence/2026-11-28_cloud_history_backfill.txt`) (A)
+- [x] Evaluate the aggregate on the loaded days and write the findings with their limits (`docs/findings.md`) (A)
 - [x] Staging views and curated tables as SQL files run by a script; dbt is not used (D17) (A + B)
 - [x] Ingestion writes directly to GCS as Parquet, no local dependency; Kestra flows `rail_weather_cloud_*` (A)
 - [x] Load raw data from GCS into BigQuery (partition replaced per day), validation of 17 checks (B)
@@ -55,7 +56,7 @@ A = Emre Sen, B = Theodora Haimoff. Completed items are checked off in this file
 - [x] Curated tables with documented grain (fact / dimensions / aggregate) (A + B)
 - [x] Partitioning and clustering based on query patterns (A)
 - [x] Data-quality checks (duplicates, missing hours, parsable times, lake equals BigQuery); share of forecast-only times is flagged, not checked (B)
-- [x] Verification queries answering the analytical questions (`sql/verification_bigquery.sql`); results only meaningful once the history is loaded (A + B)
+- [x] Verification queries answering the analytical questions (`sql/verification_bigquery.sql`); first results on 51 days, see `docs/findings.md` (A + B)
 - [x] Final architecture incl. evolution from v0.1 (`docs/architecture/architecture_v1.0.md`) (A + B)
 - [x] Streamlit dashboard: findings view on the aggregate table (B)
 - [x] Streamlit dashboard: current-risk view with latest MeteoSwiss measurement (B)
