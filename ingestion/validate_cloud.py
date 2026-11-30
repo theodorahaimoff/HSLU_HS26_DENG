@@ -73,8 +73,8 @@ CHECKS = [
      "GROUP BY station, observed_at HAVING COUNT(*) > 1)",
      lambda n: n == 0),
     ("every weather row belongs to a station of our stops",
-     f"SELECT COUNT(*) FROM {WEATHER} WHERE operating_day = @day "
-     f"AND station NOT IN (SELECT weather_station FROM {STOPS})",
+     f"SELECT COUNT(*) FROM {WEATHER} AS w WHERE w.operating_day = @day "
+     f"AND NOT EXISTS (SELECT 1 FROM {STOPS} AS s WHERE s.weather_station = w.station)",
      lambda n: n == 0),
     ("every station has a value for each core parameter on the day",
      f"SELECT COUNT(*) FROM (SELECT station FROM {WEATHER} WHERE operating_day = @day "
