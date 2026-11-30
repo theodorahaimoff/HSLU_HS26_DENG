@@ -78,8 +78,9 @@ derived, so it is rebuilt completely on every run; that is simpler and always co
 snow are separated by temperature (precipitation at 1 degC or colder is snow) and look at the hour
 and at the 12-hour total, because the official rain levels are 12 and 24 hour totals
 (`docs/use_case.md`). Thunderstorm and icy conditions are proxies; the stations measure no lightning,
-hail or road state. Frost uses the temperature 5 cm above grass where it exists (LUZ), else the air
-temperature, as proposed earlier. **Only the rain level 3 of 20 mm in 12 hours comes from a MeteoSwiss
+hail or road state. Frost uses the hourly minimum air temperature at every station (changed on 30 Nov 2026: the grass
+temperature exists at LUZ only and is colder at night, so it gave the stops of LUZ more frost hours than the others;
+it stays in the table as `grass_temperature_min_c`). **Only the rain level 3 of 20 mm in 12 hours comes from a MeteoSwiss
 source (level 2 north of the Alps); all other thresholds are our own and still have to be checked
 against the MeteoSwiss threshold tables.** They live in one file (`11_dim_weather_hour.sql`) with
 their wording in `10_dim_weather_severity.sql`. Findings that depend on a threshold must say so.
@@ -151,6 +152,13 @@ catch-up Kestra starts after the laptop was off, create several executions at on
 before (D15), so two runs for neighbouring days would replace the same curated partitions at the same time, and
 BigQuery aborts one of two transactions that change the same table. Order still matters for the 12-hour weather
 windows; `sql/verification_bigquery.sql` query 16 checks them after a backfill. Added after review on 29 Nov 2026.
+
+**Cloud ingestion requirement, confirmed by the lecturer (30 Nov 2026).** The pipeline may download the
+intermediate file inside a Docker container before uploading it to Cloud Storage, as Kestra does in class;
+Kestra does not have to run in the cloud, and the source need not stream directly into the bucket. What counts
+is that the pipeline fetches the data from its source by itself, with nobody downloading files into a local
+folder first. Our path does exactly this: the Kestra task container downloads the source file, keeps it in
+memory, and uploads the filtered rows to the lake (D17, "Lake").
 
 **Tested on 27 Nov 2026** (`docs/evidence/`): the cloud daily flow in Kestra for 25 November, a backfill of
 two days (26 and 27 November as scheduled dates, so 25 and 26 November), a rerun of a loaded day with

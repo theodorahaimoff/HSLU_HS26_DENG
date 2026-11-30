@@ -36,10 +36,10 @@ intensity and gusts only.
 | Rain | `rre150h0` precipitation | Direct; rolling 12 h / 24 h totals for the official levels |
 | Wind | `fu3010h1` gust peak (km/h) | Direct |
 | Heat | `tre200hx` hourly maximum air temperature | Direct, per hour (MeteoSwiss warns on the daily mean, see below) |
-| Frost | `tre200hn` air temperature minimum, `tre005hn` temperature 5 cm above grass | Direct |
+| Frost | `tre200hn` air temperature minimum (`tre005hn`, 5 cm above grass, only at LUZ, is kept as an extra column) | Direct |
 | Snow | `rre150h0` + `tre200h0` (precipitation at around/below 0 °C); `htoauths` snow depth only as a supporting check | Derived (approximation) |
 | Thunderstorm | `rre150h0` rain intensity (mm/h) + `fu3010h1` gusts; no hail or lightning data | Derived (proxy) |
-| Icy conditions | `rre150h0` + `tre200h0` / `tre005hn` below 0 °C | Derived (proxy) |
+| Icy conditions | `rre150h0` + `tre200hn` below 0 °C | Derived (proxy) |
 
 Each type is classified into a small number of severity levels (e.g. none / light /
 moderate / severe).
