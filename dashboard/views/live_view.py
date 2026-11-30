@@ -95,7 +95,7 @@ m2.metric("Temperature", value("tre200h0", "°C"), icon=":material/thermostat:",
           chart_data=series("tre200h0"), chart_type="line", help="Air temperature 2 m above ground. Line: last 24 hours.")
 m3.metric("Lowest (frost)", value("frost_temperature_c", "°C"), icon=":material/severe_cold:", height="stretch",
           chart_data=series("frost_temperature_c"), chart_type="line",
-          help="Ground temperature 5 cm above grass at LUZ, air minimum elsewhere. Line: last 24 hours.")
+          help="Lowest air temperature in the hour (frost is judged on this). Line: last 24 hours.")
 m4.metric("Gusts", value("fu3010h1", "km/h", 0), icon=":material/air:", height="stretch",
           chart_data=series("fu3010h1"), chart_type="line", help="Strongest gust of the hour. Line: last 24 hours.")
 

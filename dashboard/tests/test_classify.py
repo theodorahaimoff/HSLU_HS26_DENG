@@ -75,9 +75,9 @@ def test_wind_heat_frost_thresholds():
     assert (row["wind_severity"], row["heat_severity"], row["frost_severity"]) == (2, 2, 2)
 
 
-def test_frost_prefers_grass_temperature():
+def test_frost_uses_air_temperature_not_grass():
     row = last(hours([{**DRY, "tre200hn": 2.0, "tre005hn": -1.0}]))
-    assert row["frost_temperature_c"] == -1.0 and row["frost_severity"] == 1
+    assert row["frost_temperature_c"] == 2.0 and row["frost_severity"] == 0
 
 
 def test_icy_needs_rain_in_three_hours_and_frost():
@@ -117,7 +117,7 @@ def reference(frame: pd.DataFrame) -> pd.DataFrame:
         g = g.to_dict("records")
         for i, r in enumerate(g):
             p, t, gust, tmax = _n(r["rre150h0"]), _n(r["tre200h0"]), _n(r["fu3010h1"]), _n(r["tre200hx"])
-            ft = _n(r["tre005hn"]) if _n(r["tre005hn"]) is not None else _n(r["tre200hn"])
+            ft = _n(r["tre200hn"])
             snowing = lambda row: (_n(row["rre150h0"]) is not None and _n(row["tre200h0"]) is not None
                                    and row["rre150h0"] > 0 and row["tre200h0"] <= 1.0)
             window = [w for w in g[:i + 1] if w["observed_at"] >= r["observed_at"] - pd.Timedelta(hours=11)]

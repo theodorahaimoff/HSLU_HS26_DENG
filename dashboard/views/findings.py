@@ -61,9 +61,9 @@ with st.sidebar:
 
 word = "departures" if direction == "departures" else "arrivals"
 if weather_type in ("frost", "icy"):
-    st.info("Frost and icy conditions use the ground temperature (5 cm above grass) at Luzern (LUZ) and the "
-            "air temperature at the other four stations. Stops served by LUZ therefore get frost hours more "
-            "often; compare stops with care.", icon=":material/warning:")
+    st.info("Frost and icy conditions use the lowest air temperature of the hour at every station, so stops "
+            "can be compared. Cold nights count; there are only few frost hours in the loaded autumn weeks.",
+            icon=":material/info:")
 
 # --- data per severity level ------------------------------------------------------------------------------
 levels = q.add_rates(q.by_level(weather_type, filters), direction)

@@ -50,8 +50,8 @@ def classify(hours: pd.DataFrame) -> pd.DataFrame:
 
     precipitation, temperature = h["rre150h0"], h["tre200h0"]
     gust, temperature_max = h["fu3010h1"], h["tre200hx"]
-    # Ground temperature 5 cm above grass where measured (LUZ only), else the air minimum.
-    h["frost_temperature_c"] = h["tre005hn"].fillna(h["tre200hn"])
+    # Hourly minimum air temperature at every station (the grass temperature exists at LUZ only, D18).
+    h["frost_temperature_c"] = h["tre200hn"]
     frost = h["frost_temperature_c"]
     # COALESCE(precipitation > 0 AND temperature <= 1, FALSE): a comparison with NaN is False here too.
     h["is_snowing"] = (precipitation > 0) & (temperature <= 1.0)

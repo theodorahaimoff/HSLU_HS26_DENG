@@ -27,7 +27,7 @@ SELECT * FROM UNNEST(ARRAY<STRUCT<weather_type STRING, severity_level INT64, sev
     ('heat', 1, 'light',    'hourly maximum air temperature of at least 25 degC'),
     ('heat', 2, 'moderate', 'hourly maximum air temperature of at least 30 degC'),
     ('heat', 3, 'severe',   'hourly maximum air temperature of at least 33 degC'),
-    ('frost', 0, 'none',     'minimum temperature of 0 degC or warmer (5 cm above grass where measured, else air)'),
+    ('frost', 0, 'none',     'minimum air temperature of 0 degC or warmer'),
     ('frost', 1, 'light',    'minimum temperature below 0 degC'),
     ('frost', 2, 'moderate', 'minimum temperature of -5 degC or colder'),
     ('frost', 3, 'severe',   'minimum temperature of -10 degC or colder'),

@@ -15,7 +15,9 @@
 --   12 h / 24 h totals, see docs/use_case.md). RANGE with seconds keeps the window correct when an
 --   hour is missing.
 -- - Thunderstorm and icy conditions are proxies: the stations measure no lightning, hail or road state.
--- - Frost uses the temperature 5 cm above grass where it is measured (LUZ), else the air temperature.
+-- - Frost and icy conditions use the hourly minimum AIR temperature at every station. The temperature 5 cm
+--   above grass is only measured at LUZ and is colder at night, so using it there alone would give the
+--   stops of LUZ more frost hours than the others. It stays in the table as grass_temperature_min_c (D18).
 
 CREATE TEMP TABLE new_day AS
 WITH hourly AS (
@@ -31,7 +33,7 @@ WITH hourly AS (
         w.tre005hn                                   AS grass_temperature_min_c,
         w.fu3010h1                                   AS gust_max_kmh,
         w.htoauths                                   AS snow_depth_cm,
-        COALESCE(w.tre005hn, w.tre200hn)             AS frost_temperature_c,
+        w.tre200hn                                   AS frost_temperature_c,
         COALESCE(w.rre150h0 > 0 AND w.tre200h0 <= 1.0, FALSE) AS is_snowing,
         UNIX_SECONDS(w.observed_at)                  AS observed_unix
     FROM `$project.$raw.weather_hourly` AS w
