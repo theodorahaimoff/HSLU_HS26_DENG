@@ -11,7 +11,9 @@ BigQuery Data Viewer on the curated dataset and Job User on the project: no buck
 write right. It never uses the pipeline key, so a leaked dashboard key can't change or delete data (least
 privilege, Week 4). Every query passes the user's choices as query parameters and has a cost guard
 (`maximum_bytes_billed`, 1 GB). It runs in its own image, behind a Compose profile, so the local pipeline still
-starts without a cloud project.
+starts without a cloud project. It can also run on Streamlit Community Cloud (added 8 Dec 2026): the same
+read-only key is then stored in the app's secrets at Streamlit. The price: a third party holds the key and anyone
+with the link can run the (cached, cost-guarded) queries; the app stops working after `terraform destroy`.
 
 **Which table answers what.** Shares (late, cancelled) come from `agg_weather_punctuality`, which stores counts,
 so they can be added up over any selection and divided afterwards. Typical delays (median, 90th percentile) come

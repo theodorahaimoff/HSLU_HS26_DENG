@@ -379,6 +379,11 @@ first. It runs as its own read-only service account and never uses the pipeline 
 
    In `.env`: `GCP_PROJECT_ID`, `BQ_DATASET` (as for the pipeline) and `DASHBOARD_CREDENTIALS=secrets/dashboard-key.json`.
 
+   **Optional: Streamlit Community Cloud.** On [share.streamlit.io](https://share.streamlit.io) create an app from the
+   repository with main file `dashboard/app.py` (Python 3.13). There is no key file there: paste `GCP_PROJECT_ID`,
+   `GCP_REGION`, `BQ_DATASET` and the fields of the dashboard key as a `[gcp_service_account]` table into the app's
+   *Secrets* field. Use only the read-only dashboard key, never the pipeline key.
+
 2. **Start it in Docker** (it has its own image and only starts with its profile, so `docker compose up` for the local
    pipeline still works without a cloud project):
 
