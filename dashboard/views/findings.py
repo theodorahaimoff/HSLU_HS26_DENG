@@ -62,7 +62,7 @@ with st.sidebar:
 word = "departures" if direction == "departures" else "arrivals"
 if weather_type in ("frost", "icy"):
     st.info("Frost and icy conditions use the lowest air temperature of the hour at every station, so stops "
-            "can be compared. Cold nights count; there are only few frost hours in the loaded autumn weeks.",
+            "can be compared. Cold nights count; the loaded weeks have light frost, hardly any stronger frost.",
             icon=":material/info:")
 
 # --- data per severity level ------------------------------------------------------------------------------

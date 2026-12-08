@@ -56,7 +56,7 @@ A = Emre Sen, B = Theodora Haimoff. Completed items are checked off in this file
 - [x] Curated tables with documented grain (fact / dimensions / aggregate) (A + B)
 - [x] Partitioning and clustering based on query patterns (A)
 - [x] Data-quality checks (duplicates, missing hours, parsable times, lake equals BigQuery); share of forecast-only times is flagged, not checked (B)
-- [x] Verification queries answering the analytical questions (`sql/verification_bigquery.sql`); first results on 51 days, see `docs/findings.md` (A + B)
+- [x] Verification queries answering the analytical questions (`sql/verification_bigquery.sql`); first results on 61 days, see `docs/findings.md` (A + B)
 - [x] Final architecture incl. evolution from v0.1 (`docs/architecture/architecture_v1.0.md`) (A + B)
 - [x] Streamlit dashboard: findings view on the aggregate table (B)
 - [x] Streamlit dashboard: current-risk view with latest MeteoSwiss measurement (B)
