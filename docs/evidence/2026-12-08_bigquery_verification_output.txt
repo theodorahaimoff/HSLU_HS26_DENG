@@ -1,0 +1,198 @@
+# Output of sql/verification_bigquery.sql on project wiorpinlu, 8 Dec 2026 (61 loaded days: 2026-10-08 to 2026-12-07, 329,647 stop events)
+# Only the first 12 rows of each query are shown; query 16 and 17 completely.
+
+## 1. Rows per operating day, raw against curated. Expect equal numbers on every row of one day,
+   (61 rows, 5332952 bytes processed)
+   {'operating_day': datetime.date(2026, 10, 8), 'raw_stop_events': 5532, 'fact_stop_events': 5532, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 9), 'raw_stop_events': 5477, 'fact_stop_events': 5477, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 10), 'raw_stop_events': 5183, 'fact_stop_events': 5183, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 11), 'raw_stop_events': 5140, 'fact_stop_events': 5140, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 12), 'raw_stop_events': 5476, 'fact_stop_events': 5476, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 13), 'raw_stop_events': 5476, 'fact_stop_events': 5476, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 14), 'raw_stop_events': 5441, 'fact_stop_events': 5441, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 15), 'raw_stop_events': 5462, 'fact_stop_events': 5462, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 16), 'raw_stop_events': 5456, 'fact_stop_events': 5456, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 17), 'raw_stop_events': 5190, 'fact_stop_events': 5190, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 18), 'raw_stop_events': 5143, 'fact_stop_events': 5143, 'equal': True, 'weather_rows': 120}
+   {'operating_day': datetime.date(2026, 10, 19), 'raw_stop_events': 5447, 'fact_stop_events': 5447, 'equal': True, 'weather_rows': 120}
+   CHECK rows unequal or weather_rows != 120: 1 [{'operating_day': datetime.date(2026, 10, 25), 'raw_stop_events': 5331, 'fact_stop_events': 5331, 'equal': True, 'weather_rows': 125}]
+
+## 2. No duplicate stop events. Expect no rows. BigQuery has no primary keys, so this is the key check:
+   (0 rows, 15079823 bytes processed)
+
+## 3. No duplicate weather hours. Expect no rows: (station, hour) must be unique.
+   (0 rows, 95225 bytes processed)
+
+## 4. Partitioning and clustering as designed. Expect: fact_stop_event, dim_weather_hour, raw.stop_events and
+   (12 rows, 20971520 bytes processed)
+   {'table_name': 'agg_weather_punctuality', 'column_name': 'weather_type', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+   {'table_name': 'agg_weather_punctuality', 'column_name': 'stop_number', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 2}
+   {'table_name': 'dim_station', 'column_name': 'stop_number', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+   {'table_name': 'dim_weather_hour', 'column_name': 'operating_day', 'is_partitioning_column': 'YES', 'clustering_ordinal_position': None}
+   {'table_name': 'dim_weather_hour', 'column_name': 'station', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+   {'table_name': 'fact_stop_event', 'column_name': 'operating_day', 'is_partitioning_column': 'YES', 'clustering_ordinal_position': None}
+   {'table_name': 'fact_stop_event', 'column_name': 'stop_number', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+   {'table_name': 'fact_stop_event', 'column_name': 'line', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 2}
+   {'table_name': 'stop_events', 'column_name': 'operating_day', 'is_partitioning_column': 'YES', 'clustering_ordinal_position': None}
+   {'table_name': 'stop_events', 'column_name': 'bpuic', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+   {'table_name': 'weather_hourly', 'column_name': 'operating_day', 'is_partitioning_column': 'YES', 'clustering_ordinal_position': None}
+   {'table_name': 'weather_hourly', 'column_name': 'station', 'is_partitioning_column': 'NO', 'clustering_ordinal_position': 1}
+
+## 5. One partition per loaded day. Expect one row per day and table, total_rows equal to query 1.
+   (122 rows, 10485760 bytes processed)
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261008', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261009', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261010', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261011', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261012', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261013', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261014', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261015', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261016', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261017', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261018', 'total_rows': 120}
+   {'table_name': 'dim_weather_hour', 'partition_id': '20261019', 'total_rows': 120}
+
+## 6. Delays per day (measured times of trains that ran). Expect a median arrival delay of about 0-1 minute
+   (61 rows, 7765691 bytes processed)
+   {'operating_day': datetime.date(2026, 10, 8), 'measured_departures': 4390, 'pct_late_departures': 13.1, 'pct_late_arrivals': 9.0, 'median_arrival_delay_min': 0.88}
+   {'operating_day': datetime.date(2026, 10, 9), 'measured_departures': 4397, 'pct_late_departures': 6.3, 'pct_late_arrivals': 4.2, 'median_arrival_delay_min': 0.5}
+   {'operating_day': datetime.date(2026, 10, 10), 'measured_departures': 4594, 'pct_late_departures': 7.7, 'pct_late_arrivals': 5.1, 'median_arrival_delay_min': 0.58}
+   {'operating_day': datetime.date(2026, 10, 11), 'measured_departures': 4506, 'pct_late_departures': 3.7, 'pct_late_arrivals': 2.4, 'median_arrival_delay_min': 0.43}
+   {'operating_day': datetime.date(2026, 10, 12), 'measured_departures': 4727, 'pct_late_departures': 11.2, 'pct_late_arrivals': 8.0, 'median_arrival_delay_min': 0.6}
+   {'operating_day': datetime.date(2026, 10, 13), 'measured_departures': 4670, 'pct_late_departures': 17.8, 'pct_late_arrivals': 13.5, 'median_arrival_delay_min': 0.8}
+   {'operating_day': datetime.date(2026, 10, 14), 'measured_departures': 4763, 'pct_late_departures': 9.1, 'pct_late_arrivals': 5.6, 'median_arrival_delay_min': 0.7}
+   {'operating_day': datetime.date(2026, 10, 15), 'measured_departures': 4765, 'pct_late_departures': 9.4, 'pct_late_arrivals': 5.1, 'median_arrival_delay_min': 0.67}
+   {'operating_day': datetime.date(2026, 10, 16), 'measured_departures': 4806, 'pct_late_departures': 7.4, 'pct_late_arrivals': 4.7, 'median_arrival_delay_min': 0.62}
+   {'operating_day': datetime.date(2026, 10, 17), 'measured_departures': 4595, 'pct_late_departures': 9.6, 'pct_late_arrivals': 5.5, 'median_arrival_delay_min': 0.75}
+   {'operating_day': datetime.date(2026, 10, 18), 'measured_departures': 4456, 'pct_late_departures': 4.1, 'pct_late_arrivals': 3.0, 'median_arrival_delay_min': 0.45}
+   {'operating_day': datetime.date(2026, 10, 19), 'measured_departures': 4733, 'pct_late_departures': 8.0, 'pct_late_arrivals': 4.3, 'median_arrival_delay_min': 0.68}
+
+## 7. Stop events without a weather classification (is_calm is NULL when a weather type is unknown). Expect two
+   (6 rows, 367582 bytes processed)
+   {'operating_day': datetime.date(2026, 11, 8), 'calendar_day': datetime.date(2026, 11, 8), 'stop_events': 2594}
+   {'operating_day': datetime.date(2026, 11, 8), 'calendar_day': datetime.date(2026, 11, 9), 'stop_events': 127}
+   {'operating_day': datetime.date(2026, 11, 9), 'calendar_day': datetime.date(2026, 11, 9), 'stop_events': 2783}
+   {'operating_day': datetime.date(2026, 11, 9), 'calendar_day': datetime.date(2026, 11, 10), 'stop_events': 127}
+   {'operating_day': datetime.date(2026, 11, 10), 'calendar_day': datetime.date(2026, 11, 10), 'stop_events': 273}
+   {'operating_day': datetime.date(2026, 12, 7), 'calendar_day': datetime.date(2026, 12, 8), 'stop_events': 208}
+
+## 8. Planned line closures that were flagged (left out of the weather comparison). Expect few rows: a line
+   (9 rows, 546031 bytes processed)
+   {'operating_day': datetime.date(2026, 10, 8), 'line': 'S9', 'stop_events': 1084, 'cancelled': 496}
+   {'operating_day': datetime.date(2026, 10, 9), 'line': 'S9', 'stop_events': 1056, 'cancelled': 468}
+   {'operating_day': datetime.date(2026, 10, 24), 'line': 'IRVAE', 'stop_events': 117, 'cancelled': 39}
+   {'operating_day': datetime.date(2026, 10, 25), 'line': 'IRVAE', 'stop_events': 117, 'cancelled': 39}
+   {'operating_day': datetime.date(2026, 11, 7), 'line': 'IR70', 'stop_events': 74, 'cancelled': 37}
+   {'operating_day': datetime.date(2026, 11, 7), 'line': 'IR75', 'stop_events': 76, 'cancelled': 40}
+   {'operating_day': datetime.date(2026, 11, 8), 'line': 'IR70', 'stop_events': 75, 'cancelled': 37}
+   {'operating_day': datetime.date(2026, 11, 8), 'line': 'IR75', 'stop_events': 76, 'cancelled': 39}
+   {'operating_day': datetime.date(2026, 11, 17), 'line': 'S41', 'stop_events': 80, 'cancelled': 32}
+
+## 9. The weather classification per station and day: hours per severity level of rain. Expect 24 hours per
+   (305 rows, 270257 bytes processed)
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'CHZ', 'hours': 24, 'rain_none': 8, 'rain_light': 5, 'rain_moderate': 11, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'EGO', 'hours': 24, 'rain_none': 10, 'rain_light': 7, 'rain_moderate': 7, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'LUZ', 'hours': 24, 'rain_none': 8, 'rain_light': 7, 'rain_moderate': 5, 'rain_severe': 4, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'MOA', 'hours': 24, 'rain_none': 7, 'rain_light': 8, 'rain_moderate': 9, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'SPF', 'hours': 24, 'rain_none': 7, 'rain_light': 5, 'rain_moderate': 12, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'CHZ', 'hours': 24, 'rain_none': 13, 'rain_light': 10, 'rain_moderate': 1, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'EGO', 'hours': 24, 'rain_none': 15, 'rain_light': 9, 'rain_moderate': 0, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'LUZ', 'hours': 24, 'rain_none': 8, 'rain_light': 12, 'rain_moderate': 4, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'MOA', 'hours': 24, 'rain_none': 16, 'rain_light': 8, 'rain_moderate': 0, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'SPF', 'hours': 24, 'rain_none': 11, 'rain_light': 9, 'rain_moderate': 4, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 10), 'station': 'CHZ', 'hours': 24, 'rain_none': 5, 'rain_light': 18, 'rain_moderate': 1, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+   {'operating_day': datetime.date(2026, 10, 10), 'station': 'EGO', 'hours': 24, 'rain_none': 10, 'rain_light': 14, 'rain_moderate': 0, 'rain_severe': 0, 'snow_hours': 0, 'frost_hours': 0}
+
+## 10. Raw weather per station and day, to compare with query 9. Expect similar values at neighbouring stations.
+   (305 rows, 329241 bytes processed)
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'CHZ', 'rain_mm': 19.0, 'min_temp_c': 10.6, 'max_temp_c': 15.5, 'max_gust_kmh': 36.4}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'EGO', 'rain_mm': 12.0, 'min_temp_c': 10.0, 'max_temp_c': 14.0, 'max_gust_kmh': 38.2}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'LUZ', 'rain_mm': 23.4, 'min_temp_c': 10.2, 'max_temp_c': 15.6, 'max_gust_kmh': 31.7}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'MOA', 'rain_mm': 15.2, 'min_temp_c': 10.6, 'max_temp_c': 15.3, 'max_gust_kmh': 33.8}
+   {'operating_day': datetime.date(2026, 10, 8), 'station': 'SPF', 'rain_mm': 23.4, 'min_temp_c': 8.5, 'max_temp_c': 13.8, 'max_gust_kmh': 35.6}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'CHZ', 'rain_mm': 1.1, 'min_temp_c': 9.6, 'max_temp_c': 15.5, 'max_gust_kmh': 24.1}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'EGO', 'rain_mm': 0.7, 'min_temp_c': 8.8, 'max_temp_c': 15.0, 'max_gust_kmh': 23.4}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'LUZ', 'rain_mm': 2.3, 'min_temp_c': 8.9, 'max_temp_c': 14.4, 'max_gust_kmh': 30.6}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'MOA', 'rain_mm': 0.0, 'min_temp_c': 9.3, 'max_temp_c': 15.1, 'max_gust_kmh': 19.8}
+   {'operating_day': datetime.date(2026, 10, 9), 'station': 'SPF', 'rain_mm': 1.0, 'min_temp_c': 6.3, 'max_temp_c': 13.1, 'max_gust_kmh': 29.9}
+   {'operating_day': datetime.date(2026, 10, 10), 'station': 'CHZ', 'rain_mm': 11.2, 'min_temp_c': 11.0, 'max_temp_c': 16.2, 'max_gust_kmh': 30.6}
+   {'operating_day': datetime.date(2026, 10, 10), 'station': 'EGO', 'rain_mm': 3.5, 'min_temp_c': 9.5, 'max_temp_c': 15.9, 'max_gust_kmh': 38.9}
+
+## 11. Question 1 (use_case.md): how likely is a late train (3 minutes or more) per weather type and severity,
+   (20 rows, 780108 bytes processed)
+   {'weather_type': 'calm', 'severity_level': 0, 'measured_departures': 170380, 'pct_late_departures': 8.5, 'measured_arrivals': 170310, 'pct_late_arrivals': 5.3}
+   {'weather_type': 'frost', 'severity_level': 0, 'measured_departures': 261027, 'pct_late_departures': 10.3, 'measured_arrivals': 260919, 'pct_late_arrivals': 6.7}
+   {'weather_type': 'frost', 'severity_level': 1, 'measured_departures': 22397, 'pct_late_departures': 11.6, 'measured_arrivals': 22374, 'pct_late_arrivals': 7.8}
+   {'weather_type': 'frost', 'severity_level': 2, 'measured_departures': 99, 'pct_late_departures': 0.0, 'measured_arrivals': 97, 'pct_late_arrivals': 0.0}
+   {'weather_type': 'heat', 'severity_level': 0, 'measured_departures': 283523, 'pct_late_departures': 10.4, 'measured_arrivals': 283390, 'pct_late_arrivals': 6.8}
+   {'weather_type': 'icy', 'severity_level': 0, 'measured_departures': 278679, 'pct_late_departures': 10.5, 'measured_arrivals': 278551, 'pct_late_arrivals': 6.8}
+   {'weather_type': 'icy', 'severity_level': 1, 'measured_departures': 98, 'pct_late_departures': 35.7, 'measured_arrivals': 98, 'pct_late_arrivals': 29.6}
+   {'weather_type': 'icy', 'severity_level': 2, 'measured_departures': 22, 'pct_late_departures': 90.9, 'measured_arrivals': 22, 'pct_late_arrivals': 72.7}
+   {'weather_type': 'rain', 'severity_level': 0, 'measured_departures': 197786, 'pct_late_departures': 9.0, 'measured_arrivals': 197693, 'pct_late_arrivals': 5.7}
+   {'weather_type': 'rain', 'severity_level': 1, 'measured_departures': 67644, 'pct_late_departures': 13.8, 'measured_arrivals': 67591, 'pct_late_arrivals': 9.2}
+   {'weather_type': 'rain', 'severity_level': 2, 'measured_departures': 9930, 'pct_late_departures': 16.2, 'measured_arrivals': 9962, 'pct_late_arrivals': 11.0}
+   {'weather_type': 'rain', 'severity_level': 3, 'measured_departures': 3439, 'pct_late_departures': 15.7, 'measured_arrivals': 3425, 'pct_late_arrivals': 10.6}
+
+## 12. Question 3: from which severity do cancellations rise? Share of cancelled stop events per type and level.
+   (20 rows, 512908 bytes processed)
+   {'weather_type': 'calm', 'severity_level': 0, 'stop_events': 196167, 'cancelled': 3383, 'pct_cancelled': 1.72}
+   {'weather_type': 'frost', 'severity_level': 0, 'stop_events': 300367, 'cancelled': 4658, 'pct_cancelled': 1.55}
+   {'weather_type': 'frost', 'severity_level': 1, 'stop_events': 26193, 'cancelled': 796, 'pct_cancelled': 3.04}
+   {'weather_type': 'frost', 'severity_level': 2, 'stop_events': 124, 'cancelled': 0, 'pct_cancelled': 0.0}
+   {'weather_type': 'heat', 'severity_level': 0, 'stop_events': 326684, 'cancelled': 5454, 'pct_cancelled': 1.67}
+   {'weather_type': 'icy', 'severity_level': 0, 'stop_events': 320785, 'cancelled': 5167, 'pct_cancelled': 1.61}
+   {'weather_type': 'icy', 'severity_level': 1, 'stop_events': 107, 'cancelled': 0, 'pct_cancelled': 0.0}
+   {'weather_type': 'icy', 'severity_level': 2, 'stop_events': 28, 'cancelled': 0, 'pct_cancelled': 0.0}
+   {'weather_type': 'rain', 'severity_level': 0, 'stop_events': 228045, 'cancelled': 4203, 'pct_cancelled': 1.84}
+   {'weather_type': 'rain', 'severity_level': 1, 'stop_events': 77419, 'cancelled': 836, 'pct_cancelled': 1.08}
+   {'weather_type': 'rain', 'severity_level': 2, 'stop_events': 11433, 'cancelled': 55, 'pct_cancelled': 0.48}
+   {'weather_type': 'rain', 'severity_level': 3, 'stop_events': 4023, 'cancelled': 73, 'pct_cancelled': 1.81}
+
+## 13. Question 4: the stops with the highest share of late departures in rain (level 1 or more), at least 100 measured
+   (10 rows, 664563 bytes processed)
+   {'stop_number': '8508292', 'stop_name': 'Hüswil', 'weather_station': 'EGO', 'measured_departures': 661, 'pct_late_departures': 31.5}
+   {'stop_number': '8502002', 'stop_name': 'Brittnau-Wikon', 'weather_station': 'EGO', 'measured_departures': 798, 'pct_late_departures': 29.8}
+   {'stop_number': '8502023', 'stop_name': 'Ballwil', 'weather_station': 'CHZ', 'measured_departures': 1238, 'pct_late_departures': 28.5}
+   {'stop_number': '8502019', 'stop_name': 'Ermensee', 'weather_station': 'MOA', 'measured_departures': 626, 'pct_late_departures': 28.0}
+   {'stop_number': '8516354', 'stop_name': 'Wolhusen Weid', 'weather_station': 'EGO', 'measured_departures': 1283, 'pct_late_departures': 27.5}
+   {'stop_number': '8508293', 'stop_name': 'Zell LU', 'weather_station': 'EGO', 'measured_departures': 1130, 'pct_late_departures': 26.7}
+   {'stop_number': '8508294', 'stop_name': 'Gettnau', 'weather_station': 'EGO', 'measured_departures': 1154, 'pct_late_departures': 26.5}
+   {'stop_number': '8502029', 'stop_name': 'Mosen', 'weather_station': 'MOA', 'measured_departures': 632, 'pct_late_departures': 26.1}
+   {'stop_number': '8515997', 'stop_name': 'Root D4', 'weather_station': 'LUZ', 'measured_departures': 1332, 'pct_late_departures': 25.5}
+   {'stop_number': '8502008', 'stop_name': 'Nottwil', 'weather_station': 'EGO', 'measured_departures': 1428, 'pct_late_departures': 24.7}
+
+## 14. Question 5: does the effect differ by time of day? Late departures per time band, calm against rain.
+   (24 rows, 696227 bytes processed)
+   {'time_band': 'early_morning', 'weather_type': 'calm', 'severity_level': 0, 'measured_departures': 6706, 'pct_late_departures': 6.7}
+   {'time_band': 'early_morning', 'weather_type': 'rain', 'severity_level': 1, 'measured_departures': 2879, 'pct_late_departures': 7.4}
+   {'time_band': 'early_morning', 'weather_type': 'rain', 'severity_level': 2, 'measured_departures': 108, 'pct_late_departures': 4.6}
+   {'time_band': 'early_morning', 'weather_type': 'rain', 'severity_level': 3, 'measured_departures': 226, 'pct_late_departures': 11.9}
+   {'time_band': 'evening', 'weather_type': 'calm', 'severity_level': 0, 'measured_departures': 25800, 'pct_late_departures': 9.1}
+   {'time_band': 'evening', 'weather_type': 'rain', 'severity_level': 1, 'measured_departures': 9092, 'pct_late_departures': 14.3}
+   {'time_band': 'evening', 'weather_type': 'rain', 'severity_level': 2, 'measured_departures': 1769, 'pct_late_departures': 16.3}
+   {'time_band': 'evening', 'weather_type': 'rain', 'severity_level': 3, 'measured_departures': 852, 'pct_late_departures': 12.1}
+   {'time_band': 'evening_peak', 'weather_type': 'calm', 'severity_level': 0, 'measured_departures': 29732, 'pct_late_departures': 9.9}
+   {'time_band': 'evening_peak', 'weather_type': 'rain', 'severity_level': 1, 'measured_departures': 10111, 'pct_late_departures': 17.7}
+   {'time_band': 'evening_peak', 'weather_type': 'rain', 'severity_level': 2, 'measured_departures': 1915, 'pct_late_departures': 19.5}
+   {'time_band': 'evening_peak', 'weather_type': 'rain', 'severity_level': 3, 'measured_departures': 1082, 'pct_late_departures': 27.7}
+
+## 15. Cost guard. A query on the fact table with a filter on the partition column reads one day only:
+   (10 rows, 117412 bytes processed)
+   {'stop_number': '8508215', 'line': 'S6', 'stop_events': 117}
+   {'stop_number': '8515997', 'line': 'S1', 'stop_events': 85}
+   {'stop_number': '8516350', 'line': 'S1', 'stop_events': 85}
+   {'stop_number': '8502201', 'line': 'S1', 'stop_events': 85}
+   {'stop_number': '8502200', 'line': 'S1', 'stop_events': 85}
+   {'stop_number': '8505000', 'line': 'S1', 'stop_events': 83}
+   {'stop_number': '8508319', 'line': 'S4', 'stop_events': 81}
+   {'stop_number': '8502020', 'line': 'S1', 'stop_events': 81}
+   {'stop_number': '8502011', 'line': 'S1', 'stop_events': 81}
+   {'stop_number': '8505000', 'line': 'S4', 'stop_events': 81}
+
+## 16. Rolling weather windows are complete. Expect no rows. The rain/snow levels use the last 12 hours, so the
+   (0 rows, 153825 bytes processed)
+
+## 17. Robustness of query 11 for rain: compare rain (level 1 or more) with no rain on the SAME day and in the SAME
+   (1 rows, 11490743 bytes processed)
+   {'cells': 61, 'cells_rain_worse': 38, 'days': 29, 'avg_difference_pp': 1.2}
